@@ -1,0 +1,187 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 0 0% 98%;
+    --foreground: 0 0% 9%;
+    --card: 0 0% 100%;
+    --card-foreground: 0 0% 9%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 0 0% 9%;
+    --primary: 43 96% 47%;
+    --primary-foreground: 0 0% 7%;
+    --secondary: 0 0% 93%;
+    --secondary-foreground: 0 0% 16%;
+    --muted: 0 0% 95%;
+    --muted-foreground: 0 0% 42%;
+    --accent: 0 0% 92%;
+    --accent-foreground: 0 0% 16%;
+    --destructive: 0 72% 45%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 0 0% 87%;
+    --input: 0 0% 87%;
+    --ring: 43 96% 47%;
+    --link: 38 92% 32%;
+    --brand: 43 96% 47%;
+    --radius: 0.625rem;
+    --radius-sm: calc(0.625rem - 4px);
+    --radius-lg: calc(0.625rem + 4px);
+    --radius-full: 9999px;
+    --spacing-xs: 4px;
+    --spacing-sm: 8px;
+    --spacing-md: 16px;
+    --spacing-lg: 24px;
+    --spacing-xl: 32px;
+    --spacing-2xl: 48px;
+    --spacing-3xl: 64px;
+    --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.03), 0 1px 3px 0 rgb(0 0 0 / 0.06);
+    --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.05), 0 2px 4px -2px rgb(0 0 0 / 0.05);
+    --shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.07), 0 4px 6px -4px rgb(0 0 0 / 0.05);
+    --duration-fast: 150ms;
+    --duration-normal: 250ms;
+    --duration-slow: 350ms;
+    --chart-1: 43 96% 47%;
+    --chart-2: 0 0% 22%;
+    --chart-3: 0 0% 42%;
+    --chart-4: 0 0% 62%;
+    --chart-5: 43 60% 72%;
+    --sidebar-bg: 0 0% 8%;
+    --sidebar-fg: 0 0% 93%;
+    --sidebar-accent: 43 96% 47%;
+    --success: 152 55% 32%;
+    --warning: 43 96% 47%;
+  }
+
+  .dark {
+    --background: 0 0% 6%;
+    --foreground: 0 0% 93%;
+    --card: 0 0% 10%;
+    --card-foreground: 0 0% 93%;
+    --popover: 0 0% 10%;
+    --popover-foreground: 0 0% 93%;
+    --primary: 45 96% 53%;
+    --primary-foreground: 0 0% 7%;
+    --secondary: 0 0% 16%;
+    --secondary-foreground: 0 0% 88%;
+    --muted: 0 0% 14%;
+    --muted-foreground: 0 0% 62%;
+    --accent: 0 0% 17%;
+    --accent-foreground: 0 0% 90%;
+    --destructive: 0 62% 48%;
+    --destructive-foreground: 0 0% 98%;
+    --border: 0 0% 19%;
+    --input: 0 0% 19%;
+    --ring: 45 96% 53%;
+    --link: 45 96% 62%;
+    --brand: 45 96% 53%;
+    --sidebar-bg: 0 0% 4%;
+    --sidebar-fg: 0 0% 90%;
+    --sidebar-accent: 45 96% 53%;
+    --success: 152 55% 40%;
+    --warning: 45 96% 53%;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+}
+
+/* Markdown prose styles */
+.prose-docflows h2 {
+  @apply text-xl font-display font-semibold mt-8 mb-3 scroll-mt-20;
+}
+.prose-docflows h3 {
+  @apply text-lg font-display font-medium mt-6 mb-2 scroll-mt-20;
+}
+.prose-docflows p {
+  @apply mb-4 leading-relaxed;
+}
+.prose-docflows ul {
+  @apply mb-4 ml-6 list-disc;
+}
+.prose-docflows ol {
+  @apply mb-4 ml-6 list-decimal;
+}
+.prose-docflows li {
+  @apply mb-1;
+}
+.prose-docflows blockquote {
+  @apply border-l-4 border-primary/30 pl-4 italic text-muted-foreground my-4;
+}
+.prose-docflows table {
+  @apply w-full border-collapse my-4;
+}
+.prose-docflows th {
+  @apply border border-border bg-muted px-3 py-2 text-left text-sm font-semibold;
+}
+.prose-docflows td {
+  @apply border border-border px-3 py-2 text-sm;
+}
+.prose-docflows a {
+  color: hsl(var(--link));
+  @apply underline underline-offset-2 hover:opacity-80;
+}
+.prose-docflows img {
+  @apply rounded-md max-w-full my-4;
+}
+.prose-docflows hr {
+  @apply my-6 border-border;
+}
+
+/* Callout styles */
+.callout {
+  @apply my-4 rounded-lg border p-4;
+}
+.callout-info {
+  @apply bg-muted border-border;
+}
+.callout-warning {
+  @apply bg-amber-50 border-amber-300 dark:bg-amber-950/25 dark:border-amber-800/60;
+}
+.callout-danger {
+  @apply bg-red-50 border-red-200 dark:bg-red-950/25 dark:border-red-900;
+}
+.callout-success {
+  @apply bg-emerald-50 border-emerald-200 dark:bg-emerald-950/25 dark:border-emerald-900;
+}
+
+/* Organograma — linhas de conexão */
+.org-connector {
+  width: 2px;
+  background: hsl(var(--border));
+}
+.org-branch {
+  position: relative;
+}
+.org-branch::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 2px;
+  height: 16px;
+  background: hsl(var(--border));
+  transform: translateX(-50%);
+}
+
+/* Scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  @apply bg-border rounded-full;
+}
+::-webkit-scrollbar-thumb:hover {
+  @apply bg-muted-foreground/40;
+}

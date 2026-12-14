@@ -1,0 +1,286 @@
+'use client'
+
+import { useState, useEffect } from 'react'
+import { useSession } from 'next-auth/react'
+import { usePathname } from 'next/navigation'
+import Link from 'next/link'
+import Image from 'next/image'
+import { cn } from '@/lib/utils'
+import { CATEGORIES } from '@/lib/constants'
+import { Button } from '@/components/ui/button'
+import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet'
+import { ScrollArea } from '@/components/ui/scroll-area'
+import { Separator } from '@/components/ui/separator'
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
+import { UserMenu } from '@/components/layout/user-menu'
+import { CommandPalette } from '@/components/layout/command-palette'
+import { ThemeToggle } from '@/components/theme-toggle'
+import {
+  PanelLeftClose, PanelLeftOpen, Search, Menu,
+  Users, Building2, Database,
+  LayoutDashboard, Network
+} from 'lucide-react'
+
+type DocCounts = Record<string, number>
+
+export function Sidebar({ children }: { children: React.ReactNode }) {
+  const { data: session } = useSession()
+  const pathname = usePathname()
+  const user = session?.user as any
+  const isAdmin = user?.role === 'ADMIN'
+
+  const [collapsed, setCollapsed] = useState(false)
+  const [mobileOpen, setMobileOpen] = useState(false)
+  const [cmdOpen, setCmdOpen] = useState(false)
+  const [counts, setCounts] = useState<DocCounts>({})
+
+  useEffect(() => {
+    const saved = localStorage?.getItem('sidebar-collapsed')
+    if (saved === 'true') setCollapsed(true)
+  }, [])
+
+  useEffect(() => {
+    localStorage?.setItem('sidebar-collapsed', String(collapsed))
+  }, [collapsed])
+
+  useEffect(() => {
+    setMobileOpen(false)
+  }, [pathname])
+
+  useEffect(() => {
+    fetch('/api/documents/counts')
+      .then((r) => r.ok ? r.json() : {})
+      .then((d: any) => setCounts(d ?? {}))
+      .catch(() => {})
+  }, [])
+
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
+        e.preventDefault()
+        setCmdOpen(true)
+      }
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [])
+
+  const sidebarContent = (
+    <div className="flex h-full flex-col" style={{ backgroundColor: 'hsl(var(--sidebar-bg))' }}>
+      {/* Logo */}
+      <div className={cn('flex items-center gap-3 px-4 py-5', collapsed && 'justify-center px-2')}>
+        <div className="relative h-9 w-9 shrink-0 overflow-hidden rounded-lg bg-black ring-1 ring-white/10">
+          <Image src="/rodoeverton-icon.png" alt="Rodoeverton Transportes" fill className="object-contain p-0.5" sizes="36px" priority />
+        </div>
+        {!collapsed && (
+          <div className="min-w-0 leading-tight">
+            <span className="block font-display font-semibold text-lg" style={{ color: 'hsl(var(--sidebar-fg))' }}>DocFlows</span>
+            <span className="block text-[10px] uppercase tracking-[0.18em]" style={{ color: 'hsl(var(--sidebar-accent))' }}>Rodoeverton</span>
+          </div>
+        )}
+      </div>
+
+      {/* Quick actions */}
+      <div className={cn('px-3 mb-2', collapsed && 'px-2')}>
+        <button
+          className={cn(
+            'flex w-full items-center gap-2 rounded-lg border px-3 py-1.5 text-xs transition-colors hover:bg-white/10',
+            collapsed && 'justify-center px-2'
+          )}
+          style={{ color: 'hsl(var(--sidebar-fg))', borderColor: 'hsl(var(--sidebar-fg) / 0.15)' }}
+          onClick={() => setCmdOpen(true)}
+        >
+          <Search className="h-4 w-4 shrink-0" />
+          {!collapsed && <><span className="flex-1 text-left">Buscar...</span><kbd className="ml-auto text-[10px] opacity-60 font-mono">⌘K</kbd></>}
+        </button>
+      </div>
+
+      <ScrollArea className="flex-1 px-3">
+
+        {/* Empresa */}
+        <div className={cn('mb-1', collapsed && 'px-0')}>
+          {!collapsed && <p className="px-2 mb-2 text-[11px] uppercase tracking-wider font-semibold" style={{ color: 'hsl(var(--sidebar-fg) / 0.5)' }}>Empresa</p>}
+          <nav className="space-y-0.5">
+            {(() => {
+              const href = '/organograma'
+              const active = pathname?.startsWith(href)
+              return collapsed ? (
+                <TooltipProvider delayDuration={0}>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <Link
+                        href={href}
+                        className={cn(
+                          'flex items-center justify-center rounded-md p-2 transition-colors',
+                          active ? 'bg-primary/20 text-white' : 'text-white/60 hover:text-white hover:bg-white/10'
+                        )}
+                      >
+                        <Network className="h-5 w-5" />
+                      </Link>
+                    </TooltipTrigger>
+                    <TooltipContent side="right">Organograma</TooltipContent>
+                  </Tooltip>
+                </TooltipProvider>
+              ) : (
+                <Link
+                  href={href}
+                  className={cn(
+                    'flex items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors',
+                    active ? 'bg-primary/20 text-white font-medium' : 'text-white/60 hover:text-white hover:bg-white/10'
+                  )}
+                >
+                  <Network className="h-4 w-4 shrink-0" />
+                  <span className="flex-1 truncate">Organograma</span>
+                </Link>
+              )
+            })()}
+          </nav>
+        </div>
+
+        {/* Categories */}
+        <div className={cn('mb-1', collapsed && 'px-0')}>
+          {!collapsed && <p className="px-2 mb-2 text-[11px] uppercase tracking-wider font-semibold" style={{ color: 'hsl(var(--sidebar-fg) / 0.5)' }}>Documentação</p>}
+          <nav className="space-y-0.5">
+            {CATEGORIES.map((cat) => {
+              const Icon = cat.icon
+              const href = `/docs/${cat.slug}`
+              const active = pathname?.startsWith(href)
+              const count = counts?.[cat.value] ?? 0
+              return collapsed ? (
+                <TooltipProvider key={cat.value} delayDuration={0}>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <Link
+                        href={href}
+                        className={cn(
+                          'flex items-center justify-center rounded-md p-2 transition-colors',
+                          active ? 'bg-primary/20 text-white' : 'text-white/60 hover:text-white hover:bg-white/10'
+                        )}
+                      >
+                        <Icon className="h-5 w-5" />
+                      </Link>
+                    </TooltipTrigger>
+                    <TooltipContent side="right">{cat.label} ({count})</TooltipContent>
+                  </Tooltip>
+                </TooltipProvider>
+              ) : (
+                <Link
+                  key={cat.value}
+                  href={href}
+                  className={cn(
+                    'flex items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors',
+                    active ? 'bg-primary/20 text-white font-medium' : 'text-white/60 hover:text-white hover:bg-white/10'
+                  )}
+                >
+                  <Icon className="h-4 w-4 shrink-0" />
+                  <span className="flex-1 truncate">{cat.label}</span>
+                  {count > 0 && (
+                    <span className="rounded-full bg-white/10 px-2 py-0.5 text-[11px] font-mono">{count}</span>
+                  )}
+                </Link>
+              )
+            })}
+          </nav>
+        </div>
+
+        {/* Admin section */}
+        {isAdmin && (
+          <>
+            <Separator className="my-3 bg-white/10" />
+            {!collapsed && <p className="px-2 mb-2 text-[11px] uppercase tracking-wider font-semibold" style={{ color: 'hsl(var(--sidebar-fg) / 0.5)' }}>Administração</p>}
+            <nav className="space-y-0.5">
+              {[
+                { href: '/admin', icon: LayoutDashboard, label: 'Painel' },
+                { href: '/admin/integracao', icon: Database, label: 'Integração' },
+                { href: '/admin/usuarios', icon: Users, label: 'Usuários' },
+                { href: '/admin/setores', icon: Building2, label: 'Setores' },
+              ].map((item) => {
+                const active = pathname === item.href
+                return collapsed ? (
+                  <TooltipProvider key={item.href} delayDuration={0}>
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        <Link
+                          href={item.href}
+                          className={cn(
+                            'flex items-center justify-center rounded-md p-2 transition-colors',
+                            active ? 'bg-primary/20 text-white' : 'text-white/60 hover:text-white hover:bg-white/10'
+                          )}
+                        >
+                          <item.icon className="h-5 w-5" />
+                        </Link>
+                      </TooltipTrigger>
+                      <TooltipContent side="right">{item.label}</TooltipContent>
+                    </Tooltip>
+                  </TooltipProvider>
+                ) : (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    className={cn(
+                      'flex items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors',
+                      active ? 'bg-primary/20 text-white font-medium' : 'text-white/60 hover:text-white hover:bg-white/10'
+                    )}
+                  >
+                    <item.icon className="h-4 w-4 shrink-0" />
+                    <span>{item.label}</span>
+                  </Link>
+                )
+              })}
+            </nav>
+          </>
+        )}
+      </ScrollArea>
+
+      {/* Theme toggle & collapse */}
+      <div className={cn('px-3 py-2 flex items-center', collapsed ? 'justify-center' : 'justify-between')}>
+        <ThemeToggle />
+        <Button
+          variant="ghost"
+          size="icon"
+          className="hidden lg:flex text-white/60 hover:text-white hover:bg-white/10 h-8 w-8"
+          onClick={() => setCollapsed(!collapsed)}
+        >
+          {collapsed ? <PanelLeftOpen className="h-4 w-4" /> : <PanelLeftClose className="h-4 w-4" />}
+        </Button>
+      </div>
+
+      {/* User card */}
+      <div className={cn('border-t border-white/10 px-3 py-3', collapsed && 'px-2')}>
+        <UserMenu collapsed={collapsed} />
+      </div>
+    </div>
+  )
+
+  return (
+    <div className="flex h-screen overflow-hidden">
+      {/* Desktop sidebar */}
+      <aside className={cn(
+        'hidden lg:flex flex-col shrink-0 transition-all duration-300 border-r border-white/5',
+        collapsed ? 'w-16' : 'w-[260px]'
+      )}>
+        {sidebarContent}
+      </aside>
+
+      {/* Mobile sidebar */}
+      <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
+        <div className="lg:hidden fixed top-0 left-0 right-0 z-40 flex items-center gap-2 px-4 py-3 bg-background border-b">
+          <SheetTrigger asChild>
+            <Button variant="ghost" size="icon"><Menu className="h-5 w-5" /></Button>
+          </SheetTrigger>
+          <span className="font-display font-semibold">DocFlows</span>
+        </div>
+        <SheetContent side="left" className="w-[280px] p-0">
+          {sidebarContent}
+        </SheetContent>
+      </Sheet>
+
+      {/* Main content */}
+      <main className="flex-1 overflow-auto lg:pt-0 pt-14">
+        {children}
+      </main>
+
+      <CommandPalette open={cmdOpen} onOpenChange={setCmdOpen} />
+    </div>
+  )
+}

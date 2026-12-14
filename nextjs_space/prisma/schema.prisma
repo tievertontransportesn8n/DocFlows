@@ -1,0 +1,278 @@
+datasource db {
+    provider = "postgresql"
+    url      = env("DATABASE_URL")
+}
+
+generator client {
+    provider = "prisma-client-js"
+    binaryTargets = ["native", "linux-musl-arm64-openssl-3.0.x"]
+    output = "/home/ubuntu/docflows/nextjs_space/node_modules/.prisma/client"
+}
+
+enum RoleName {
+  ADMIN
+  EDITOR
+  LEITOR
+}
+
+enum OrgLevel {
+  DIRETOR
+  GESTOR
+  COORDENADOR
+  COLABORADOR
+}
+
+enum DocCategory {
+  PROJETOS
+  REGRAS_DE_NEGOCIO
+  AUTOMACOES
+  POWER_BI
+  INFRAESTRUTURA
+  POPS
+}
+
+enum DocStatus {
+  RASCUNHO
+  PUBLICADO
+  ARQUIVADO
+}
+
+enum VisibilityType {
+  PUBLICA
+  SETOR
+  COORDENACAO
+  RESTRITA
+}
+
+model Role {
+  id               Int      @id @default(autoincrement())
+  name             RoleName @unique
+  label            String   @db.VarChar(50)
+  description      String?
+  canViewAll       Boolean  @default(false) @map("can_view_all")
+  canCreateDocs    Boolean  @default(false) @map("can_create_docs")
+  canEditDocs      Boolean  @default(false) @map("can_edit_docs")
+  canPublishDocs   Boolean  @default(false) @map("can_publish_docs")
+  canManageUsers   Boolean  @default(false) @map("can_manage_users")
+  canManageStructure Boolean @default(false) @map("can_manage_structure")
+  createdAt        DateTime @default(now()) @map("created_at")
+  users            User[]
+  documentAccess   DocumentAccess[]
+
+  @@map("roles")
+}
+
+model Sector {
+  id            Int            @id @default(autoincrement())
+  name          String         @unique @db.VarChar(120)
+  slug          String         @unique @db.VarChar(120)
+  description   String?
+  isActive      Boolean        @default(true) @map("is_active")
+  createdAt     DateTime       @default(now()) @map("created_at")
+  updatedAt     DateTime       @default(now()) @updatedAt @map("updated_at")
+  coordinations Coordination[]
+  users         User[]
+  documents     Document[]
+  documentAccess DocumentAccess[]
+  screens       Screen[]
+
+  @@map("sectors")
+}
+
+model Coordination {
+  id          Int      @id @default(autoincrement())
+  sectorId    Int      @map("sector_id")
+  name        String   @db.VarChar(120)
+  slug        String   @db.VarChar(120)
+  description String?
+  isActive    Boolean  @default(true) @map("is_active")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @default(now()) @updatedAt @map("updated_at")
+  sector      Sector   @relation(fields: [sectorId], references: [id], onDelete: Cascade)
+  users       User[]
+  documents   Document[]
+  documentAccess DocumentAccess[]
+
+  @@unique([sectorId, name])
+  @@index([sectorId])
+  @@map("coordinations")
+}
+
+model User {
+  id              Int       @id @default(autoincrement())
+  name            String    @db.VarChar(150)
+  username        String?   @unique @db.VarChar(60)
+  email           String    @unique @db.VarChar(255)
+  passwordHash    String    @map("password_hash")
+  roleId          Int       @map("role_id")
+  sectorId        Int?      @map("sector_id")
+  coordinationId  Int?      @map("coordination_id")
+  jobTitle        String?   @db.VarChar(120) @map("job_title")
+  orgLevel        OrgLevel  @default(COLABORADOR) @map("org_level")
+  orgOrder        Int       @default(0) @map("org_order")
+  isActive        Boolean   @default(true) @map("is_active")
+  lastLoginAt     DateTime? @map("last_login_at")
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @default(now()) @updatedAt @map("updated_at")
+  role            Role      @relation(fields: [roleId], references: [id])
+  sector          Sector?   @relation(fields: [sectorId], references: [id])
+  coordination    Coordination? @relation(fields: [coordinationId], references: [id])
+  documents       Document[]
+  documentVersions DocumentVersion[]
+  auditLogs       AuditLog[]
+
+  @@index([roleId])
+  @@index([sectorId])
+  @@index([isActive])
+  @@index([username])
+  @@index([orgLevel])
+  @@map("users")
+}
+
+model Document {
+  id              Int            @id @default(autoincrement())
+  title           String         @db.VarChar(255)
+  slug            String         @unique @db.VarChar(255)
+  category        DocCategory
+  summary         String?        @db.VarChar(500)
+  content         String         @default("")
+  status          DocStatus      @default(RASCUNHO)
+  visibility      VisibilityType @default(PUBLICA)
+  sectorId        Int?           @map("sector_id")
+  coordinationId  Int?           @map("coordination_id")
+  authorId        Int            @map("author_id")
+  currentVersion  Int            @default(1) @map("current_version")
+  publishedAt     DateTime?      @map("published_at")
+  createdAt       DateTime       @default(now()) @map("created_at")
+  updatedAt       DateTime       @default(now()) @updatedAt @map("updated_at")
+  author          User           @relation(fields: [authorId], references: [id])
+  sector          Sector?        @relation(fields: [sectorId], references: [id])
+  coordination    Coordination?  @relation(fields: [coordinationId], references: [id])
+  versions        DocumentVersion[]
+  access          DocumentAccess[]
+
+  @@index([category, status])
+  @@index([sectorId])
+  @@index([status, publishedAt(sort: Desc)])
+  @@index([authorId, updatedAt(sort: Desc)])
+  @@map("documents")
+}
+
+model DocumentVersion {
+  id            Int      @id @default(autoincrement())
+  documentId    Int      @map("document_id")
+  version       Int
+  title         String   @db.VarChar(255)
+  content       String
+  summary       String?  @db.VarChar(500)
+  authorId      Int      @map("author_id")
+  changeMessage String?  @db.VarChar(500) @map("change_message")
+  createdAt     DateTime @default(now()) @map("created_at")
+  document      Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  author        User     @relation(fields: [authorId], references: [id])
+
+  @@unique([documentId, version])
+  @@index([documentId, version(sort: Desc)])
+  @@map("document_versions")
+}
+
+model DocumentAccess {
+  id              Int       @id @default(autoincrement())
+  documentId      Int       @map("document_id")
+  roleId          Int?      @map("role_id")
+  sectorId        Int?      @map("sector_id")
+  coordinationId  Int?      @map("coordination_id")
+  canView         Boolean   @default(true) @map("can_view")
+  canEdit         Boolean   @default(false) @map("can_edit")
+  createdAt       DateTime  @default(now()) @map("created_at")
+  document        Document  @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  role            Role?     @relation(fields: [roleId], references: [id])
+  sector          Sector?   @relation(fields: [sectorId], references: [id])
+  coordination    Coordination? @relation(fields: [coordinationId], references: [id])
+
+  @@index([documentId])
+  @@map("document_access")
+}
+
+model AuditLog {
+  id         Int      @id @default(autoincrement())
+  userId     Int?     @map("user_id")
+  action     String   @db.VarChar(60)
+  entityType String   @db.VarChar(50) @map("entity_type")
+  entityId   Int?     @map("entity_id")
+  metadata   Json?
+  ipAddress  String?  @map("ip_address")
+  createdAt  DateTime @default(now()) @map("created_at")
+  user       User?    @relation(fields: [userId], references: [id])
+
+  @@index([entityType, entityId, createdAt(sort: Desc)])
+  @@index([userId, createdAt(sort: Desc)])
+  @@map("audit_logs")
+}
+
+// ============================================================
+// CAMADA ORIENTADA A METADADOS (integração com banco existente)
+// ============================================================
+
+model DataSource {
+  id           Int       @id @default(autoincrement())
+  name         String    @db.VarChar(120)
+  host         String    @db.VarChar(255)
+  port         Int       @default(5432)
+  database     String    @db.VarChar(120)
+  username     String    @db.VarChar(120)
+  passwordEnc  String    @map("password_enc") @db.Text
+  ssl          Boolean   @default(false)
+  isActive     Boolean   @default(true) @map("is_active")
+  lastTestedAt DateTime? @map("last_tested_at")
+  lastTestOk   Boolean?  @map("last_test_ok")
+  lastTestMsg  String?   @map("last_test_msg") @db.VarChar(500)
+  authEnabled  Boolean   @default(false) @map("auth_enabled")
+  authSql      String?   @map("auth_sql") @db.Text
+  createdAt    DateTime  @default(now()) @map("created_at")
+  updatedAt    DateTime  @default(now()) @updatedAt @map("updated_at")
+  screens      Screen[]
+
+  @@map("data_sources")
+}
+
+model Screen {
+  id           Int        @id @default(autoincrement())
+  name         String     @db.VarChar(150)
+  slug         String     @unique @db.VarChar(150)
+  description  String?    @db.VarChar(500)
+  dataSourceId Int        @map("data_source_id")
+  baseSql      String     @map("base_sql") @db.Text
+  sectorColumn String?    @map("sector_column") @db.VarChar(120)
+  sectorId     Int?       @map("sector_id")
+  isActive     Boolean    @default(true) @map("is_active")
+  sortOrder    Int        @default(0) @map("sort_order")
+  createdAt    DateTime   @default(now()) @map("created_at")
+  updatedAt    DateTime   @default(now()) @updatedAt @map("updated_at")
+  dataSource   DataSource @relation(fields: [dataSourceId], references: [id], onDelete: Cascade)
+  sector       Sector?    @relation(fields: [sectorId], references: [id])
+  fields       FieldMapping[]
+
+  @@index([dataSourceId])
+  @@index([sectorId])
+  @@map("screens")
+}
+
+model FieldMapping {
+  id            Int      @id @default(autoincrement())
+  screenId      Int      @map("screen_id")
+  columnName    String   @map("column_name") @db.VarChar(120)
+  label         String   @db.VarChar(120)
+  fieldType     String   @default("text") @map("field_type") @db.VarChar(30)
+  sqlExpression String?  @map("sql_expression") @db.Text
+  isVisible     Boolean  @default(true) @map("is_visible")
+  isEditable    Boolean  @default(false) @map("is_editable")
+  sortOrder     Int      @default(0) @map("sort_order")
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @default(now()) @updatedAt @map("updated_at")
+  screen        Screen   @relation(fields: [screenId], references: [id], onDelete: Cascade)
+
+  @@unique([screenId, columnName])
+  @@index([screenId])
+  @@map("field_mappings")
+}
