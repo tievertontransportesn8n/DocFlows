@@ -3,10 +3,9 @@
 import { useEffect, useState } from 'react'
 import useEmblaCarousel from 'embla-carousel-react'
 import { ChevronLeft, ChevronRight, Pause, Play } from 'lucide-react'
-import { FramedImage } from '@/components/announcements/framed-image'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
-import { Announcement } from '@/lib/announcements'
+import { Announcement, IMAGE_PATH } from '@/lib/announcements'
 import { cn } from '@/lib/utils'
 
 /** Carrossel de imagens do topo da página de novidades. */
@@ -68,7 +67,7 @@ export function NewsCarousel({ items }: { items: Announcement[] }) {
                 aria-hidden={i !== selected}
                 className="min-w-0 flex-[0_0_100%]"
               >
-                {item.imageId && <FramedImage imageId={item.imageId} alt={item.title} className="aspect-[5/2] max-h-[300px] sm:aspect-[9/2]" />}
+                {item.imageId && <img src={IMAGE_PATH + item.imageId} alt={item.title} draggable={false} className="aspect-[5/2] max-h-[300px] w-full bg-muted object-cover sm:aspect-[9/2]" />}
               </div>
             ))}
           </div>

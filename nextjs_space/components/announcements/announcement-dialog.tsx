@@ -159,7 +159,7 @@ export function AnnouncementDialog({ announcement, onClose, onSaved }: Props) {
                 <div className="space-y-1.5">
                   <Label>{form.kind === 'BANNER' ? 'Imagem' : 'Imagem de capa (opcional)'}</Label>
                   <ImageField key={form.kind} imageId={form.imageId} onChange={(imageId) => set({ imageId })} onUploading={setUploading}
-                    hint={form.kind === 'BANNER' ? 'Melhor em formato largo, como 1600 × 350.' : 'Melhor em 16:9, como 800 × 450.'} />
+                    hint={form.kind === 'BANNER' ? 'Use 1600 × 350, com o principal no centro: as bordas podem ser cortadas.' : 'Melhor em 16:9, como 800 × 450.'} />
                 </div>
               )}
               <div className="grid gap-5 sm:grid-cols-2">
