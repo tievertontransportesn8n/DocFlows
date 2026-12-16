@@ -23,6 +23,7 @@ export const LOG_SCREENS: { value: string; label: string }[] = [
   { value: 'integracao', label: 'Integração' },
   { value: 'usuarios', label: 'Usuários' },
   { value: 'setores', label: 'Setores' },
+  { value: 'novidades', label: 'Novidades' },
   { value: 'coordenacoes', label: 'Coordenações' },
   { value: 'logs', label: 'Logs do sistema' },
 ]
@@ -69,6 +70,10 @@ export const LOG_ACTIONS: Record<string, ActionInfo> = {
 
   CREATE_SECTOR: { label: 'Criou setor', kind: 'create', screen: 'setores' },
   CREATE_COORDINATION: { label: 'Criou coordenação', kind: 'create', screen: 'coordenacoes' },
+
+  CREATE_ANNOUNCEMENT: { label: 'Criou novidade', kind: 'create', screen: 'novidades' },
+  UPDATE_ANNOUNCEMENT: { label: 'Alterou novidade', kind: 'update', screen: 'novidades' },
+  DELETE_ANNOUNCEMENT: { label: 'Excluiu novidade', kind: 'delete', screen: 'novidades' },
 
   CREATE_DATASOURCE: { label: 'Criou conexão', kind: 'create', screen: 'integracao' },
   UPDATE_DATASOURCE: { label: 'Alterou conexão', kind: 'update', screen: 'integracao' },

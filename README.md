@@ -244,6 +244,29 @@ yarn prisma generate
 
 ---
 
+## 8.1.4 Novidades (página inicial e Administração → Cadastrar Novidades)
+
+**Novidades** é a primeira página após o login, para todos os usuários. No topo ficam sempre as boas-vindas com o nome do usuário, a data e a hora. Cada uma das outras partes só aparece se houver algo em vigor:
+
+- **Carrossel** (topo): somente imagens. Avança sozinho e tem setas para ir e voltar.
+- **Novidades em texto** (à esquerda): só o título; ao clicar, abre a descrição formatada.
+- **Cards de notícia** (à direita): título, resumo e capa opcionais, e o destino do clique. Endereços externos abrem em nova aba.
+
+Com espaço, os dois painéis ficam lado a lado com o mesmo tamanho; em telas estreitas, um abaixo do outro. Sem nada em vigor, a página mostra só as boas-vindas e o aviso de que não há novidades.
+
+Em **Cadastrar Novidades**, somente `ADMIN` cria, edita e exclui. A entrada em vigor pode ser imediata ou programada, e a expiração pode ter data e hora ou ser indefinida. Páginas abertas se atualizam em até um minuto.
+
+As imagens (PNG, JPG, GIF ou WebP, até 5 MB) ficam no banco (`announcement_images`) e só abrem para usuários autenticados. As que nenhuma novidade usa são apagadas depois de 24 horas, na próxima gravação.
+
+Em um banco já existente, crie a estrutura com o script aditivo, com o sistema parado. Na pasta `nextjs_space`:
+
+```bash
+yarn prisma db execute --file prisma/novidades.sql --schema prisma/schema.prisma
+yarn prisma generate
+```
+
+---
+
 ## 8.2 Login usando a tabela de usuários do seu banco
 
 1. **Administração → Integração → editar a conexão**.

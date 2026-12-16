@@ -250,6 +250,40 @@ model UserSession {
   @@map("user_sessions")
 }
 
+/// Novidade exibida na página inicial entre startsAt e expiresAt.
+model Announcement {
+  id             Int       @id @default(autoincrement())
+  /// BANNER, CARD ou LISTA (ver lib/announcements.ts)
+  kind           String    @db.VarChar(10)
+  title          String    @db.VarChar(160)
+  /// LISTA: HTML do editor, sempre exibido por RichContent. CARD: resumo em texto simples. BANNER: vazio.
+  content        String    @default("")
+  /// Imagem do banner ou da capa do card
+  imageId        String?   @map("image_id") @db.VarChar(36)
+  /// Destino do card: caminho interno ou endereço http(s)
+  linkUrl        String?   @map("link_url") @db.VarChar(500)
+  startsAt       DateTime  @default(now()) @map("starts_at")
+  /// null = prazo indefinido
+  expiresAt      DateTime? @map("expires_at")
+  /// BANNER: tempo na tela antes de passar ao próximo
+  displaySeconds Int       @default(10) @map("display_seconds")
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @default(now()) @updatedAt @map("updated_at")
+
+  @@index([startsAt(sort: Desc)])
+  @@map("announcements")
+}
+
+/// Imagem das novidades, usada em Announcement.imageId ou pelo id dentro do HTML.
+model AnnouncementImage {
+  id        String   @id @default(uuid()) @db.VarChar(36)
+  mimeType  String   @map("mime_type") @db.VarChar(30)
+  data      Bytes
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@map("announcement_images")
+}
+
 // ============================================================
 // CAMADA ORIENTADA A METADADOS (integração com banco existente)
 // ============================================================

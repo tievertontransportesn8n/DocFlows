@@ -185,3 +185,17 @@
 ::-webkit-scrollbar-thumb:hover {
   @apply bg-muted-foreground/40;
 }
+/* Novidades: mesmo visual no editor e na página inicial */
+.announcement-content {
+  overflow-wrap: anywhere;
+}
+.announcement-content > :first-child {
+  margin-top: 0;
+}
+.announcement-content > :last-child {
+  margin-bottom: 0;
+}
+.announcement-content img {
+  display: inline-block;
+  margin-block: 0.5rem;
+}

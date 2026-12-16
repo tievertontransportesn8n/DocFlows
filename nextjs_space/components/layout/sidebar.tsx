@@ -20,7 +20,7 @@ import { useReminders } from '@/components/reminders/reminders-provider'
 import {
   PanelLeftClose, PanelLeftOpen, Search, Menu,
   Users, Building2, Database,
-  LayoutDashboard, Network, Bell, Wrench, ChevronDown, KanbanSquare, History, Bot
+  LayoutDashboard, Network, Bell, Wrench, ChevronDown, KanbanSquare, History, Bot, Newspaper, Megaphone
 } from 'lucide-react'
 
 type DocCounts = Record<string, number>
@@ -120,6 +120,40 @@ export function Sidebar({ children }: { children: React.ReactNode }) {
       </div>
 
       <ScrollArea className="flex-1 px-3">
+
+        {/* Novidades (página inicial) */}
+        <nav className="mb-3">
+          {collapsed ? (
+            <TooltipProvider delayDuration={0}>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Link
+                    href="/"
+                    aria-label="Novidades"
+                    className={cn(
+                      'flex items-center justify-center rounded-md p-2 transition-colors',
+                      pathname === '/' ? 'bg-primary/20 text-white' : 'text-white/60 hover:text-white hover:bg-white/10'
+                    )}
+                  >
+                    <Newspaper className="h-5 w-5" />
+                  </Link>
+                </TooltipTrigger>
+                <TooltipContent side="right">Novidades</TooltipContent>
+              </Tooltip>
+            </TooltipProvider>
+          ) : (
+            <Link
+              href="/"
+              className={cn(
+                'flex items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors',
+                pathname === '/' ? 'bg-primary/20 text-white font-medium' : 'text-white/60 hover:text-white hover:bg-white/10'
+              )}
+            >
+              <Newspaper className="h-4 w-4 shrink-0" />
+              <span className="flex-1 truncate">Novidades</span>
+            </Link>
+          )}
+        </nav>
 
         {/* Empresa */}
         {showOrgChart && <div className={cn('mb-1', collapsed && 'px-0')}>
@@ -298,6 +332,7 @@ export function Sidebar({ children }: { children: React.ReactNode }) {
                 { href: '/admin/integracao', icon: Database, label: 'Integração' },
                 { href: '/admin/usuarios', icon: Users, label: 'Usuários' },
                 { href: '/admin/setores', icon: Building2, label: 'Setores' },
+                { href: '/admin/novidades', icon: Megaphone, label: 'Cadastrar Novidades' },
                 { href: '/admin/logs', icon: History, label: 'Logs do sistema' },
               ].map((item) => {
                 const active = pathname === item.href
