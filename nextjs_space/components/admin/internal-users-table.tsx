@@ -12,11 +12,17 @@ import { Input } from '@/components/ui/input'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 
 /** Usuários gravados na base do DocFlows. */
-export function InternalUsersTable({ users, onEdit }: { users: LocalUser[]; onEdit: (user: LocalUser) => void }) {
+export function InternalUsersTable({ users, sourceEmails, onEdit }: {
+  users: LocalUser[]
+  /** E-mails do banco externo, por usuário: usados enquanto a pessoa não cadastra o dela. */
+  sourceEmails: Map<string, string>
+  onEdit: (user: LocalUser) => void
+}) {
+  const emailOf = (u: LocalUser) => u.email || sourceEmails.get(u.username?.toLowerCase() ?? '') || null
   const [search, setSearch] = useState('')
   const term = search.trim().toLowerCase()
   const filtered = users.filter((u) =>
-    !term || [u.name, u.username, u.jobTitle, u.sector?.name, u.role.label].some((v) => v?.toLowerCase().includes(term)),
+    !term || [u.name, u.username, emailOf(u), u.anydesk, u.jobTitle, u.sector?.name, u.role.label].some((v) => v?.toLowerCase().includes(term)),
   )
 
   return (
@@ -31,17 +37,19 @@ export function InternalUsersTable({ users, onEdit }: { users: LocalUser[]; onEd
         <Table>
           <TableHeader>
             <TableRow>
-              {['Nome', 'Usuário', 'Cargo', 'Perfil', 'Setor', 'Status', 'Último acesso', ''].map((h) => <TableHead key={h} className="whitespace-nowrap">{h}</TableHead>)}
+              {['Nome', 'Usuário', 'E-mail', 'Anydesk', 'Cargo', 'Perfil', 'Setor', 'Status', 'Último acesso', ''].map((h) => <TableHead key={h} className="whitespace-nowrap">{h}</TableHead>)}
             </TableRow>
           </TableHeader>
           <TableBody>
             {filtered.length === 0 && (
-              <TableRow><TableCell colSpan={8} className="p-8 text-center text-sm text-muted-foreground">Nenhum usuário encontrado.</TableCell></TableRow>
+              <TableRow><TableCell colSpan={10} className="p-8 text-center text-sm text-muted-foreground">Nenhum usuário encontrado.</TableCell></TableRow>
             )}
             {filtered.map((u) => (
               <TableRow key={u.id}>
                 <TableCell className="whitespace-nowrap text-sm">{u.name}</TableCell>
                 <TableCell className="text-sm">{u.username ?? '—'}</TableCell>
+                <TableCell className="whitespace-nowrap text-sm">{emailOf(u) ?? '—'}{!u.email && emailOf(u) && <span className="text-xs text-muted-foreground"> (banco externo)</span>}</TableCell>
+                <TableCell className="whitespace-nowrap text-sm">{u.anydesk ?? '—'}</TableCell>
                 <TableCell className="text-sm">{u.jobTitle ?? '—'}</TableCell>
                 <TableCell><RoleBadge role={u.role.name} label={u.role.label} /></TableCell>
                 <TableCell className="text-sm">{u.sector?.name ?? '—'}</TableCell>

@@ -8,7 +8,7 @@ import { parseUserAccess, USERNAME_PATTERN } from '@/lib/user-access'
 import { userSummary } from '@/lib/user-audit'
 
 const publicFields = {
-  id: true, name: true, username: true, jobTitle: true, orgLevel: true, isActive: true,
+  id: true, name: true, username: true, email: true, anydesk: true, jobTitle: true, orgLevel: true, isActive: true,
   blockedModules: true, createdAt: true, lastLoginAt: true, role: true, sector: true, coordination: true,
 } as const
 

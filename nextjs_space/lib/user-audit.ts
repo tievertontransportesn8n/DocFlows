@@ -15,6 +15,7 @@ export const userChanges = (before: AuditedUser, after: AuditedUser) =>
     ['Nome', before.name, after.name],
     ['Usuário', before.username, after.username],
     ['Cargo', before.jobTitle, after.jobTitle],
+    ['Anydesk', before.anydesk, after.anydesk],
     ['Perfil', before.role.label, after.role.label],
     ['Setor', before.sector?.name, after.sector?.name],
     ['Coordenação', before.coordination?.name, after.coordination?.name],

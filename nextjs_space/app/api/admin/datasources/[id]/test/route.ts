@@ -2,9 +2,9 @@ export const dynamic = 'force-dynamic'
 
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/db'
-import { decryptSecret } from '@/lib/crypto'
 import { getCurrentUser, audit } from '@/lib/screen-access'
-import { testConnection } from '@/lib/external-db'
+import { testConnection, toConfig } from '@/lib/external-db'
+import { isDbType } from '@/lib/db-types'
 
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const user = await getCurrentUser()
@@ -19,14 +19,15 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
 
   // Permite testar credenciais ainda não salvas
   const body = await req.json().catch(() => ({}))
-  const password = body?.password ? String(body.password) : decryptSecret(ds.passwordEnc)
+  const saved = toConfig(ds)
 
   const result = await testConnection({
+    type: isDbType(body?.type) ? body.type : saved.type,
     host: body?.host ? String(body.host) : ds.host,
     port: Number(body?.port) || ds.port,
     database: body?.database ? String(body.database) : ds.database,
     username: body?.username ? String(body.username) : ds.username,
-    password,
+    password: body?.password ? String(body.password) : saved.password,
     ssl: body?.ssl !== undefined ? !!body.ssl : ds.ssl,
   })
 

@@ -17,6 +17,7 @@ export const docScreen = (category: string) => `docs:${category}`
 export const LOG_SCREENS: { value: string; label: string }[] = [
   { value: 'acesso', label: 'Login e sessão' },
   { value: 'organograma', label: 'Organograma' },
+  { value: 'chamados', label: 'Chamados' },
   { value: 'lembretes', label: 'Lembretes' },
   { value: 'kanban', label: 'Kanban' },
   ...CATEGORIES.map((c) => ({ value: docScreen(c.value), label: `Documentação · ${c.label}` })),
@@ -59,6 +60,8 @@ export const LOG_ACTIONS: Record<string, ActionInfo> = {
   CREATE_USER: { label: 'Criou usuário', kind: 'create', screen: 'usuarios' },
   SIGNUP: { label: 'Cadastrou-se no sistema', kind: 'create', screen: 'usuarios' },
   UPDATE_USER: { label: 'Alterou usuário', kind: 'update', screen: 'usuarios' },
+  UPDATE_OWN_EMAIL: { label: 'Alterou o próprio e-mail', kind: 'update', screen: 'usuarios' },
+  UPDATE_OWN_ANYDESK: { label: 'Alterou o próprio Anydesk', kind: 'update', screen: 'usuarios' },
   CREATE_USER_PERMISSION: { label: 'Definiu acesso de usuário', kind: 'create', screen: 'usuarios' },
   UPDATE_USER_PERMISSION: { label: 'Alterou acesso de usuário', kind: 'update', screen: 'usuarios' },
   CREATE_USER_FIELD: { label: 'Criou campo de usuários', kind: 'create', screen: 'usuarios' },
@@ -69,6 +72,18 @@ export const LOG_ACTIONS: Record<string, ActionInfo> = {
 
   CREATE_SECTOR: { label: 'Criou setor', kind: 'create', screen: 'setores' },
   CREATE_COORDINATION: { label: 'Criou coordenação', kind: 'create', screen: 'coordenacoes' },
+
+  CREATE_TICKET: { label: 'Abriu chamado', kind: 'create', screen: 'chamados' },
+  REPLY_TICKET: { label: 'Respondeu chamado', kind: 'create', screen: 'chamados' },
+  NOTE_TICKET: { label: 'Registrou nota interna', kind: 'create', screen: 'chamados' },
+  UPDATE_TICKET: { label: 'Alterou chamado', kind: 'update', screen: 'chamados' },
+  IMPORT_TICKETS: { label: 'Importou chamados', kind: 'create', screen: 'chamados' },
+  LINK_TICKETS: { label: 'Vinculou chamados antigos', kind: 'update', screen: 'chamados' },
+  UPDATE_TICKET_SETTINGS: { label: 'Alterou e-mail dos chamados', kind: 'update', screen: 'chamados' },
+  CREATE_TICKET_CATEGORY: { label: 'Criou categoria de chamado', kind: 'create', screen: 'chamados' },
+  CREATE_TICKET_SUBJECT: { label: 'Criou assunto de chamado', kind: 'create', screen: 'chamados' },
+  UPDATE_TICKET_SUBJECT: { label: 'Alterou assunto de chamado', kind: 'update', screen: 'chamados' },
+  UPDATE_TICKET_CATEGORY: { label: 'Alterou categoria de chamado', kind: 'update', screen: 'chamados' },
 
   CREATE_DATASOURCE: { label: 'Criou conexão', kind: 'create', screen: 'integracao' },
   UPDATE_DATASOURCE: { label: 'Alterou conexão', kind: 'update', screen: 'integracao' },

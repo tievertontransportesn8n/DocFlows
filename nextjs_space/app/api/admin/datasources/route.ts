@@ -5,6 +5,7 @@ import { prisma } from '@/lib/db'
 import { encryptSecret } from '@/lib/crypto'
 import { getCurrentUser, audit } from '@/lib/screen-access'
 import { testConnection } from '@/lib/external-db'
+import { DB_TYPES, isDbType } from '@/lib/db-types'
 
 export async function GET() {
   const user = await getCurrentUser()
@@ -13,7 +14,7 @@ export async function GET() {
   const items = await prisma.dataSource.findMany({
     orderBy: { name: 'asc' },
     select: {
-      id: true, name: true, host: true, port: true, database: true, username: true,
+      id: true, name: true, type: true, host: true, port: true, database: true, username: true,
       ssl: true, isActive: true, lastTestedAt: true, lastTestOk: true, lastTestMsg: true,
       authEnabled: true, authSql: true,
       _count: { select: { screens: true } },
@@ -34,12 +35,16 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: 'Nome, host, database, usuário e senha são obrigatórios.' }, { status: 400 })
   }
 
-  const portNum = Number(port) || 5432
-  const test = await testConnection({ host, port: portNum, database, username, password, ssl: !!ssl })
+  const type = body.type ?? 'postgresql'
+  if (!isDbType(type)) return NextResponse.json({ error: 'Tipo de banco não suportado.' }, { status: 400 })
+
+  const portNum = Number(port) || DB_TYPES[type].port
+  const test = await testConnection({ type, host, port: portNum, database, username, password, ssl: !!ssl })
 
   const created = await prisma.dataSource.create({
     data: {
       name: String(name).slice(0, 120),
+      type,
       host: String(host).slice(0, 255),
       port: portNum,
       database: String(database).slice(0, 120),
@@ -52,7 +57,7 @@ export async function POST(req: Request) {
       lastTestOk: test.ok,
       lastTestMsg: test.message.slice(0, 500),
     },
-    select: { id: true, name: true, host: true, port: true, database: true, username: true, ssl: true, isActive: true, lastTestOk: true, lastTestMsg: true, authEnabled: true, authSql: true },
+    select: { id: true, name: true, type: true, host: true, port: true, database: true, username: true, ssl: true, isActive: true, lastTestOk: true, lastTestMsg: true, authEnabled: true, authSql: true },
   })
 
   await audit(user.id, 'CREATE_DATASOURCE', 'data_source', created.id, { name: created.name, host: created.host })

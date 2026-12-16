@@ -161,6 +161,9 @@ export function UsersManagement() {
     }).catch(() => {})
   }, [loadConfig, loadRows, loadLocal])
 
+  const sourceEmails = useMemo(() => new Map(rows.map((row) =>
+    [identityOf(row).username.toLowerCase(), pick(row, ['email', 'e_mail'])] as [string, string]).filter(([user, email]) => user && email)), [rows])
+
   const localIndex = useMemo(() => {
     const byUsername = new Map<string, LocalUser>()
     for (const u of localUsers) {
@@ -421,7 +424,7 @@ export function UsersManagement() {
         )}
 
         {source === 'internal' && (
-          <InternalUsersTable users={localUsers} onEdit={(local) => setEditing({ mode: 'internal', local })} />
+          <InternalUsersTable users={localUsers} sourceEmails={sourceEmails} onEdit={(local) => setEditing({ mode: 'internal', local })} />
         )}
 
         {source === 'external' && <>

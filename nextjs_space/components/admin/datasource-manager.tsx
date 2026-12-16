@@ -9,11 +9,14 @@ import { Switch } from '@/components/ui/switch'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { DB_TYPES, isDbType, type DbType } from '@/lib/db-types'
 import { Database, Plus, Trash2, Pencil, PlugZap, CheckCircle2, XCircle, Loader2 } from 'lucide-react'
 
 type DataSource = {
   id: number
   name: string
+  type: string
   host: string
   port: number
   database: string
@@ -28,7 +31,7 @@ type DataSource = {
   _count?: { screens: number }
 }
 
-const emptyForm = { name: '', host: '', port: '5432', database: '', username: '', password: '', ssl: false, authEnabled: false, authSql: '' }
+const emptyForm = { name: '', type: 'postgresql' as DbType, host: '', port: '5432', database: '', username: '', password: '', ssl: false, authEnabled: false, authSql: '' }
 
 export function DataSourceManager() {
   const [items, setItems] = useState<DataSource[]>([])
@@ -65,7 +68,7 @@ export function DataSourceManager() {
   function openEdit(ds: DataSource) {
     setEditing(ds)
     setForm({
-      name: ds.name, host: ds.host, port: String(ds.port), database: ds.database,
+      name: ds.name, type: isDbType(ds.type) ? ds.type : 'postgresql', host: ds.host, port: String(ds.port), database: ds.database,
       username: ds.username, password: '', ssl: ds.ssl,
       authEnabled: ds.authEnabled, authSql: ds.authSql ?? '',
     })
@@ -74,11 +77,17 @@ export function DataSourceManager() {
     setOpen(true)
   }
 
+  /** Ajusta a porta junto com o tipo, se ela ainda for a padrão. */
+  function changeType(type: DbType) {
+    const isDefaultPort = Object.values(DB_TYPES).some((t) => String(t.port) === form.port)
+    setForm({ ...form, type, port: isDefaultPort || !form.port ? String(DB_TYPES[type].port) : form.port })
+  }
+
   async function save() {
     setSaving(true)
     setError('')
     try {
-      const payload: any = { ...form, port: Number(form.port) || 5432 }
+      const payload: any = { ...form, port: Number(form.port) || DB_TYPES[form.type].port }
       if (editing && !form.password) delete payload.password
       const res = await fetch(editing ? `/api/admin/datasources/${editing.id}` : '/api/admin/datasources', {
         method: editing ? 'PUT' : 'POST',
@@ -93,6 +102,8 @@ export function DataSourceManager() {
       setOpen(false)
       if (data.test) setFeedback({ ok: !!data.test.ok, message: data.test.message || 'Sem resposta.' })
       await load()
+    } catch {
+      setError('O servidor não respondeu corretamente. Tente novamente.')
     } finally {
       setSaving(false)
     }
@@ -106,15 +117,24 @@ export function DataSourceManager() {
       const data = await res.json()
       setFeedback({ ok: !!data.ok, message: data.message || 'Sem resposta.' })
       await load()
+    } catch {
+      setFeedback({ ok: false, message: 'Não foi possível testar: o servidor não respondeu corretamente.' })
     } finally {
       setTesting(null)
     }
   }
 
   async function remove(id: number) {
-    if (!confirm('Remover esta fonte de dados? As telas vinculadas também serão removidas.')) return
-    await fetch(`/api/admin/datasources/${id}`, { method: 'DELETE' })
-    await load()
+    if (!confirm('Remover esta conexão?')) return
+    setFeedback(null)
+    try {
+      const res = await fetch(`/api/admin/datasources/${id}`, { method: 'DELETE' })
+      const data = await res.json()
+      setFeedback({ ok: res.ok, message: res.ok ? 'Conexão removida.' : data?.error || 'Não foi possível remover a conexão.' })
+      await load()
+    } catch {
+      setFeedback({ ok: false, message: 'Não foi possível remover: o servidor não respondeu corretamente.' })
+    }
   }
 
   return (
@@ -158,7 +178,7 @@ export function DataSourceManager() {
                     {!ds.isActive && <Badge variant="outline" className="text-[10px]">inativa</Badge>}
                     {ds.authEnabled && <Badge variant="outline" className="text-[10px]">login externo</Badge>}
                   </div>
-                  <p className="truncate text-xs text-muted-foreground">{ds.username}@{ds.host}:{ds.port}/{ds.database} · {ds._count?.screens ?? 0} tela(s)</p>
+                  <p className="truncate text-xs text-muted-foreground">{isDbType(ds.type) ? DB_TYPES[ds.type].label : ds.type} · {ds.username}@{ds.host}:{ds.port}/{ds.database} · {ds._count?.screens ?? 0} tela(s)</p>
                 </div>
                 <div className="flex items-center gap-1">
                   <Button variant="outline" size="sm" onClick={() => test(ds.id)} disabled={testing === ds.id}>
@@ -181,7 +201,16 @@ export function DataSourceManager() {
             <DialogDescription>As credenciais são cifradas com AES-256-GCM antes de serem gravadas.</DialogDescription>
           </DialogHeader>
           <div className="grid gap-3 sm:grid-cols-2">
-            <div className="sm:col-span-2 space-y-1.5">
+            <div className="space-y-1.5">
+              <Label htmlFor="ds-type">Tipo de banco</Label>
+              <Select value={form.type} onValueChange={(v) => changeType(v as DbType)}>
+                <SelectTrigger id="ds-type"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  {Object.entries(DB_TYPES).map(([value, t]) => <SelectItem key={value} value={value}>{t.label}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1.5">
               <Label htmlFor="ds-name">Nome</Label>
               <Input id="ds-name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Banco Logística" />
             </div>
@@ -191,7 +220,7 @@ export function DataSourceManager() {
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="ds-port">Porta</Label>
-              <Input id="ds-port" value={form.port} onChange={(e) => setForm({ ...form, port: e.target.value })} placeholder="5432" />
+              <Input id="ds-port" value={form.port} onChange={(e) => setForm({ ...form, port: e.target.value })} placeholder={String(DB_TYPES[form.type].port)} />
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="ds-db">Database</Label>

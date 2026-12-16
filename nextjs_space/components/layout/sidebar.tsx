@@ -20,7 +20,7 @@ import { useReminders } from '@/components/reminders/reminders-provider'
 import {
   PanelLeftClose, PanelLeftOpen, Search, Menu,
   Users, Building2, Database,
-  LayoutDashboard, Network, Bell, Wrench, ChevronDown, KanbanSquare, History, Bot
+  LayoutDashboard, Network, Bell, Wrench, ChevronDown, KanbanSquare, History, Bot, LifeBuoy
 } from 'lucide-react'
 
 type DocCounts = Record<string, number>
@@ -39,7 +39,12 @@ export function Sidebar({ children }: { children: React.ReactNode }) {
     { href: '/kanban', icon: KanbanSquare, label: 'Kanban', badge: 0, module: 'KANBAN' },
     { href: 'http://192.168.1.119:3000', icon: Bot, label: 'EVA IA', badge: 0, module: 'EVA_IA' },
   ].filter((t) => canUseModule(user, t.module))
-  const showOrgChart = canUseModule(user, 'ORGANOGRAMA')
+  const [pendingTickets, setPendingTickets] = useState(0)
+  const canUseTickets = canUseModule(user, 'CHAMADOS')
+  const company = [
+    { href: '/chamados', icon: LifeBuoy, label: 'Chamados', badge: pendingTickets, module: 'CHAMADOS' },
+    { href: '/organograma', icon: Network, label: 'Organograma', badge: 0, module: 'ORGANOGRAMA' },
+  ].filter((i) => canUseModule(user, i.module))
   const categories = CATEGORIES.filter((c) => canUseModule(user, docModule(c.value)))
   const onTool = tools.some((t) => pathname?.startsWith(t.href))
   const [mobileOpen, setMobileOpen] = useState(false)
@@ -77,6 +82,17 @@ export function Sidebar({ children }: { children: React.ReactNode }) {
       .then((d: any) => setCounts(d ?? {}))
       .catch(() => {})
   }, [])
+
+  useEffect(() => {
+    if (!canUseTickets) return
+    const load = () => fetch('/api/tickets/counts')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => { if (d) setPendingTickets(d.pending) })
+      .catch(() => {})
+    load()
+    const timer = setInterval(load, 60_000)
+    return () => clearInterval(timer)
+  }, [canUseTickets, pathname])
 
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
@@ -122,12 +138,10 @@ export function Sidebar({ children }: { children: React.ReactNode }) {
       <ScrollArea className="flex-1 px-3">
 
         {/* Empresa */}
-        {showOrgChart && <div className={cn('mb-1', collapsed && 'px-0')}>
+        {company.length > 0 && <div className={cn('mb-1', collapsed && 'px-0')}>
           {!collapsed && <p className="px-2 mb-2 text-[11px] uppercase tracking-wider font-semibold" style={{ color: 'hsl(var(--sidebar-fg) / 0.5)' }}>Empresa</p>}
           <nav className="space-y-0.5">
-            {[
-              { href: '/organograma', icon: Network, label: 'Organograma', badge: 0 },
-            ].map((item) => {
+            {company.map((item) => {
               const active = pathname?.startsWith(item.href)
               return collapsed ? (
                 <TooltipProvider key={item.href} delayDuration={0}>
@@ -296,6 +310,7 @@ export function Sidebar({ children }: { children: React.ReactNode }) {
               {[
                 { href: '/admin', icon: LayoutDashboard, label: 'Painel' },
                 { href: '/admin/integracao', icon: Database, label: 'Integração' },
+                { href: '/admin/chamados', icon: LifeBuoy, label: 'Configurar chamados' },
                 { href: '/admin/usuarios', icon: Users, label: 'Usuários' },
                 { href: '/admin/setores', icon: Building2, label: 'Setores' },
                 { href: '/admin/logs', icon: History, label: 'Logs do sistema' },

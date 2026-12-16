@@ -1,4 +1,4 @@
-import { assertReadOnlySql, createPool, describeQueryError, type DataSourceConfig, type QueryResult } from '@/lib/external-db'
+import { assertReadOnlySql, describeQueryError, openReadOnly, quoteIdentifier, type DataSourceConfig, type QueryResult } from '@/lib/external-db'
 
 export type UserFieldMapping = { columnName: string; label: string; fieldType: string; sqlExpression: string | null; isVisible: boolean; isEditable: boolean; sortOrder: number }
 const sensitive = /password|senha|hash|token|secret/i
@@ -18,28 +18,24 @@ export function validateUserField(body: Record<string, unknown>): UserFieldMappi
 /** One bounded, read-only transaction; field SQL is a scalar subquery correlated by :id. */
 export async function queryUsers(cfg: DataSourceConfig, baseSql: string, fields: UserFieldMapping[]): Promise<QueryResult> {
   const sql = assertReadOnlySql(baseSql)
-  const pool = createPool(cfg)
-  const client = await pool.connect().catch(async (e) => { await pool.end(); throw e })
+  const client = await openReadOnly(cfg)
   try {
-    await client.query('BEGIN READ ONLY')
     const base = await client.query(`SELECT * FROM (\n${sql}\n) AS docflows_source LIMIT 501`)
-    const columns = base.fields.map(f => f.name)
+    const columns = base.columns
     const mapped = fields.filter(f => f.sqlExpression && f.isVisible && !sensitive.test(f.columnName))
     for (const field of mapped) {
       validateUserField(field)
       if (/(?<!:):id\b/.test(field.sqlExpression!) && !columns.includes('id')) throw new Error('O SQL da listagem deve retornar id para usar :id nos campos.')
     }
     const projections = mapped.map(f => {
-      const expression = assertReadOnlySql(f.sqlExpression!).replace(/(?<!:):id\b/g, 'docflows_source."id"')
-      return `(\n${expression}\n) AS "${f.columnName}"`
+      const expression = assertReadOnlySql(f.sqlExpression!).replace(/(?<!:):id\b/g, `docflows_source.${quoteIdentifier(cfg.type, 'id')}`)
+      return `(\n${expression}\n) AS ${quoteIdentifier(cfg.type, f.columnName)}`
     })
     const result = projections.length ? await client.query(`SELECT docflows_source.*, ${projections.join(', ')} FROM (SELECT * FROM (\n${sql}\n) AS source_rows LIMIT 501) AS docflows_source`) : base
-    await client.query('COMMIT')
     const hidden = new Set(fields.filter(f => !f.isVisible).map(f => f.columnName))
     const rows = result.rows.slice(0, 500).map(row => Object.fromEntries(Object.entries(row).filter(([key]) => !sensitive.test(key) && !hidden.has(key))))
     return { rows, columns, rowCount: rows.length, truncated: result.rows.length > 500 }
   } catch (e) {
-    await client.query('ROLLBACK').catch(() => {})
     throw describeQueryError(e, cfg)
-  } finally { client.release(); await pool.end() }
+  } finally { await client.close() }
 }

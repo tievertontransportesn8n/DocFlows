@@ -1,8 +1,7 @@
 import { createHash, timingSafeEqual } from 'crypto'
 import bcrypt from 'bcryptjs'
 import { prisma } from '@/lib/db'
-import { createPool, assertReadOnlySql } from '@/lib/external-db'
-import { decryptSecret } from '@/lib/crypto'
+import { assertReadOnlySql, openReadOnly, toConfig, type ExternalConnection } from '@/lib/external-db'
 
 export type ExternalIdentity = {
   externalId: string | null
@@ -55,20 +54,13 @@ export async function authenticateExternal(login: string, password: string): Pro
     const sql = (ds.authSql ?? '').trim()
     if (!sql) continue
 
-    let pool: ReturnType<typeof createPool> | null = null
+    let conn: ExternalConnection | null = null
     try {
       assertReadOnlySql(sql)
-      pool = createPool({
-        host: ds.host,
-        port: ds.port,
-        database: ds.database,
-        username: ds.username,
-        password: decryptSecret(ds.passwordEnc),
-        ssl: ds.ssl,
-      })
-      const res = await pool.query(sql, [login])
+      conn = await openReadOnly(toConfig(ds))
+      const res = await conn.query(sql, [login])
       // O ERP pode ter o mesmo login em grafias diferentes: vale a linha cuja senha confere.
-      for (const row of res.rows as Record<string, unknown>[]) {
+      for (const row of res.rows) {
         const stored = pick(row, HASH_KEYS)
         if (!stored || !(await verifyExternalPassword(password, stored))) continue
         return {
@@ -82,7 +74,7 @@ export async function authenticateExternal(login: string, password: string): Pro
       console.error(`EXTERNAL_AUTH fonte ${ds.id}:`, e?.message)
       continue
     } finally {
-      await pool?.end().catch(() => {})
+      await conn?.close()
     }
   }
 

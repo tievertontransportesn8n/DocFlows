@@ -26,7 +26,7 @@ Next.js (App Router, SSR)
    │  Server Actions / Route Handlers
    │  RBAC no servidor (lib/screen-access.ts)
    ▼
-PostgreSQL de metadados  ──►  PostgreSQL/MySQL externo (seu banco)
+PostgreSQL de metadados  ──►  PostgreSQL/MySQL/MariaDB externo
 (usuários, telas, campos)      (somente SELECT, limite de 500 linhas)
 ```
 
@@ -129,7 +129,7 @@ O login é feito por **usuário + senha**. O administrador define perfil e setor
 ## 7. Configurar a integração com o seu banco
 
 1. Entre como admin e abra **Administração → Integração**.
-2. Clique em **Nova conexão** e informe nome, host, porta, database, usuário e senha.
+2. Clique em **Nova conexão**, escolha o **tipo de banco** (PostgreSQL ou MySQL/MariaDB) e informe nome, host, porta, database, usuário e senha.
 3. Marque **Usar SSL** se o servidor exigir.
 4. Clique em **Salvar e testar** — a conexão é validada na hora.
 5. Use **Testar** a qualquer momento para revalidar.
@@ -219,7 +219,7 @@ Usuário é obrigatório e único (3 a 60 caracteres); senha com mínimo de 6, g
 
 ### 8.1.2 Módulos por usuário
 
-Na edição, marque o que o usuário pode usar: Organograma, Lembretes, Kanban, EVA IA e cada categoria de documentação. Sem configuração, tudo fica liberado; `ADMIN` acessa sempre tudo. A regra vale no servidor (páginas, APIs e busca) e mudanças de perfil, setor, módulos ou inativação têm efeito imediato, sem novo login. Os módulos bloqueados ficam em `users.blocked_modules` (`lib/modules.ts`).
+Na edição, marque o que o usuário pode usar: Chamados, Organograma, Lembretes, Kanban, EVA IA e cada categoria de documentação. Sem configuração, tudo fica liberado; `ADMIN` acessa sempre tudo. A regra vale no servidor (páginas, APIs e busca) e mudanças de perfil, setor, módulos ou inativação têm efeito imediato, sem novo login. Os módulos bloqueados ficam em `users.blocked_modules` (`lib/modules.ts`).
 
 ---
 
@@ -239,6 +239,43 @@ Em um banco já existente, crie a estrutura com o script aditivo (não use `db p
 ```bash
 yarn install
 yarn prisma db execute --file prisma/logs-sistema.sql --schema prisma/schema.prisma
+yarn prisma generate
+```
+
+---
+
+## 8.1.4 Chamados
+
+Menu **Chamados**. O colaborador vê somente os chamados dele; `ADMIN` vê todos, com notas internas, e forma a equipe de atendimento. A regra vale no servidor (`lib/ticket-service.ts`).
+
+- **Abrir chamado**: conversa guiada, sem IA, que pergunta título, o que aconteceu e o impacto. O impacto define a prioridade inicial, visível só para administradores, e o texto sugere a categoria. Setor e e-mail vêm do cadastro do usuário no DocFlows e só são perguntados a quem não os tem. Sem anexo, pede confirmação antes de enviar.
+- **Categorias e assuntos**: em **Administração → Configurar chamados**. São as opções oferecidas na abertura; o assunto é opcional e pertence a uma categoria.
+- **Resumo**: montado por regra (`summarize` em `lib/tickets.ts`): tira a saudação e mantém as primeiras frases. Aparece na revisão e no topo do chamado, junto com o relato completo.
+- **E-mail no primeiro acesso**: depois do login, cada pessoa informa o começo do e-mail; o domínio é fixo (`COMPANY_EMAIL_DOMAIN` em `lib/company-email.ts`). Fica em `users.email`, só no DocFlows, e pode ser trocado no menu do usuário → *Meu e-mail*. Quem escolhe *Informar depois* é perguntado no próximo login.
+- **Anydesk**: o informado em um chamado fica em `users.anydesk` e preenche os próximos. Pode ser trocado na abertura ou pelo administrador em **Usuários → Editar**.
+- **Atendimento**: respostas, campo **Nota** (só administradores veem; SQL e código são indentados por `lib/note-format.ts`), anexos de até 10 MB, situação, prioridade, categoria e responsável. Responder um chamado resolvido o reabre.
+- **E-mail**: abertura, respostas e mudanças de situação, categoria ou responsável vão para o e-mail informado no chamado. Notas e mudanças de prioridade nunca são enviadas. A conta de envio fica no `.env` (reinicie o servidor depois de mudar); sem `CHAMADOS_SMTP_HOST` e `CHAMADOS_SMTP_FROM`, nenhum aviso sai:
+  ```env
+  CHAMADOS_SMTP_HOST=smtp.office365.com
+  CHAMADOS_SMTP_PORT=587
+  # starttls | ssl | none
+  CHAMADOS_SMTP_SECURITY=starttls
+  CHAMADOS_SMTP_USER=
+  CHAMADOS_SMTP_PASS=
+  CHAMADOS_SMTP_FROM=
+  CHAMADOS_SMTP_FROM_NAME=Chamados TI
+  # Opcionais: caixa da equipe e endereço usado no botão do e-mail
+  CHAMADOS_EMAIL_EQUIPE=
+  CHAMADOS_APP_URL=
+  ```
+- **Chamados antigos (HESK)**: sem tela. A rota `POST /api/admin/tickets/import` copia os chamados pela conexão MySQL/MariaDB, sem alterar a origem. Pode ser repetida: traz os novos e não sobrescreve os já alterados no DocFlows. Os arquivos anexados continuam no servidor do HESK; só os nomes são trazidos.
+- **Vínculo**: cada pessoa do sistema antigo é ligada a um usuário pela rota `PATCH /api/admin/tickets/requesters`, também sem tela. Sem vínculo, só administradores veem os chamados dela.
+
+Em um banco já existente, crie a estrutura com o script aditivo. Na pasta `nextjs_space`:
+
+```bash
+yarn install
+yarn prisma db execute --file prisma/chamados.sql --schema prisma/schema.prisma
 yarn prisma generate
 ```
 

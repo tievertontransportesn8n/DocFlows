@@ -10,12 +10,15 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Switch } from '@/components/ui/switch'
 import { MODULES } from '@/lib/modules'
 import { ORG_LEVELS, ORG_LEVEL_LABEL } from '@/lib/org-chart'
+import { LIMITS } from '@/lib/tickets'
 import { toast } from 'sonner'
 
 export type LocalUser = {
   id: number
   name: string
   username: string | null
+  email: string | null
+  anydesk: string | null
   jobTitle: string | null
   orgLevel: string
   isActive: boolean
@@ -53,6 +56,7 @@ export function UserEditDialog({ target, roles, sectors, coords, onClose, onSave
     username: target.mode === 'external' ? target.username : local?.username ?? '',
     password: '',
     jobTitle: local?.jobTitle ?? '',
+    anydesk: local?.anydesk ?? '',
     roleId: String(local?.role.id ?? roles.find((r) => r.name === 'LEITOR')?.id ?? ''),
     sectorId: local?.sector ? String(local.sector.id) : 'none',
     coordinationId: local?.coordination ? String(local.coordination.id) : 'none',
@@ -126,6 +130,10 @@ export function UserEditDialog({ target, roles, sectors, coords, onClose, onSave
             <div className="space-y-1.5">
               <Label htmlFor="ue-job">Cargo</Label>
               <Input id="ue-job" value={form.jobTitle} onChange={(e) => set({ jobTitle: e.target.value })} placeholder="Analista de Logística" />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="ue-anydesk">Anydesk</Label>
+              <Input id="ue-anydesk" value={form.anydesk} maxLength={LIMITS.anydesk} onChange={(e) => set({ anydesk: e.target.value })} placeholder="Preenche os próximos chamados" />
             </div>
             <div className="space-y-1.5">
               <Label>Setor</Label>

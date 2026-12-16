@@ -101,8 +101,10 @@ model User {
   id              Int       @id @default(autoincrement())
   name            String    @db.VarChar(150)
   username        String?   @unique @db.VarChar(60)
-  /// Apenas informativo: nenhuma regra do sistema depende do e-mail.
+  /// Informado pela própria pessoa no primeiro acesso. Recebe os avisos dos chamados; não é usado no login.
   email           String?   @db.VarChar(255)
+  /// Anydesk da máquina atual. Preenche os próximos chamados; a equipe também pode alterar.
+  anydesk         String?   @db.VarChar(60)
   passwordHash    String    @map("password_hash")
   roleId          Int       @map("role_id")
   sectorId        Int?      @map("sector_id")
@@ -123,6 +125,10 @@ model User {
   documentVersions DocumentVersion[]
   auditLogs       AuditLog[]
   sessions        UserSession[]
+  tickets         Ticket[] @relation("TicketRequester")
+  assignedTickets Ticket[] @relation("TicketAssignee")
+  ticketMessages  TicketMessage[]
+  legacyRequesters LegacyRequester[]
 
   @@index([roleId])
   @@index([sectorId])
@@ -257,6 +263,8 @@ model UserSession {
 model DataSource {
   id           Int       @id @default(autoincrement())
   name         String    @db.VarChar(120)
+  /// postgresql | mysql (ver lib/db-types.ts)
+  type         String    @default("postgresql") @db.VarChar(20)
   host         String    @db.VarChar(255)
   port         Int       @default(5432)
   database     String    @db.VarChar(120)
@@ -315,4 +323,138 @@ model FieldMapping {
   @@unique([screenId, columnName])
   @@index([screenId])
   @@map("field_mappings")
+}
+
+model TicketCategory {
+  id         Int      @id @default(autoincrement())
+  name       String   @unique @db.VarChar(120)
+  /// Id da categoria no HESK, quando veio da importação.
+  legacyId   Int?     @unique @map("legacy_id")
+  /// Categoria de uso interno: só administradores podem escolher.
+  internal   Boolean  @default(false)
+  isActive   Boolean  @default(true) @map("is_active")
+  tickets    Ticket[]
+  subjects   TicketSubject[]
+
+  @@map("ticket_categories")
+}
+
+/// Assunto dentro de uma categoria, escolhido na abertura do chamado.
+model TicketSubject {
+  id         Int      @id @default(autoincrement())
+  categoryId Int      @map("category_id")
+  name       String   @db.VarChar(120)
+  isActive   Boolean  @default(true) @map("is_active")
+  category   TicketCategory @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  tickets    Ticket[]
+
+  @@unique([categoryId, name])
+  @@map("ticket_subjects")
+}
+
+model Ticket {
+  id              Int       @id @default(autoincrement())
+  /// Id e código do chamado no HESK, quando veio da importação.
+  legacyId        Int?      @unique @map("legacy_id")
+  legacyCode      String?   @map("legacy_code") @db.VarChar(20)
+  title           String    @db.VarChar(255)
+  description     String    @db.Text
+  /// Versão curta da descrição, montada por summarize em lib/tickets.ts.
+  summary         String?   @db.VarChar(500)
+  /// Valores em lib/tickets.ts (TICKET_STATUSES e TICKET_PRIORITIES).
+  status          String    @default("NOVO") @db.VarChar(30)
+  priority        String    @default("MEDIA") @db.VarChar(20)
+  categoryId      Int?      @map("category_id")
+  subjectId       Int?      @map("subject_id")
+  sectorName      String?   @map("sector_name") @db.VarChar(200)
+  /// Dono do chamado no DocFlows. Nulo = chamado antigo ainda sem vínculo.
+  requesterId     Int?      @map("requester_id")
+  requesterName   String    @map("requester_name") @db.VarChar(255)
+  /// Para onde vão os avisos deste chamado.
+  contactEmail    String?   @map("contact_email") @db.VarChar(255)
+  anydesk         String?   @db.VarChar(255)
+  legacyRequesterId Int?    @map("legacy_requester_id")
+  assigneeId      Int?      @map("assignee_id")
+  assigneeName    String?   @map("assignee_name") @db.VarChar(255)
+  legacyFiles     String[]  @default([]) @map("legacy_files")
+  requesterUnread Boolean   @default(false) @map("requester_unread")
+  staffUnread     Boolean   @default(false) @map("staff_unread")
+  /// Preenchido quando o chamado é alterado aqui: a importação deixa de sobrescrevê-lo.
+  localChangedAt  DateTime? @map("local_changed_at")
+  createdAt       DateTime  @default(now()) @map("created_at")
+  lastActivityAt  DateTime  @default(now()) @map("last_activity_at")
+  closedAt        DateTime? @map("closed_at")
+  category        TicketCategory? @relation(fields: [categoryId], references: [id])
+  subject         TicketSubject? @relation(fields: [subjectId], references: [id])
+  requester       User?     @relation("TicketRequester", fields: [requesterId], references: [id])
+  assignee        User?     @relation("TicketAssignee", fields: [assigneeId], references: [id])
+  legacyRequester LegacyRequester? @relation(fields: [legacyRequesterId], references: [id])
+  messages        TicketMessage[]
+  attachments     TicketAttachment[]
+
+  @@index([requesterId, lastActivityAt(sort: Desc)])
+  @@index([status, lastActivityAt(sort: Desc)])
+  @@index([legacyRequesterId])
+  @@index([createdAt(sort: Desc)])
+  @@map("tickets")
+}
+
+model TicketMessage {
+  id          Int      @id @default(autoincrement())
+  ticketId    Int      @map("ticket_id")
+  /// REPLY (visível ao solicitante), NOTE (só administradores) ou EVENT (histórico).
+  kind        String   @db.VarChar(10)
+  legacyId    Int?     @map("legacy_id")
+  authorId    Int?     @map("author_id")
+  authorName  String   @map("author_name") @db.VarChar(255)
+  fromStaff   Boolean  @default(false) @map("from_staff")
+  body        String   @db.Text
+  legacyFiles String[] @default([]) @map("legacy_files")
+  /// SENT, FAILED ou nulo quando nenhum e-mail foi enviado.
+  emailStatus String?  @map("email_status") @db.VarChar(10)
+  createdAt   DateTime @default(now()) @map("created_at")
+  ticket      Ticket   @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  author      User?    @relation(fields: [authorId], references: [id])
+  attachments TicketAttachment[]
+
+  @@unique([kind, legacyId])
+  @@index([ticketId, createdAt])
+  @@map("ticket_messages")
+}
+
+model TicketAttachment {
+  id        Int      @id @default(autoincrement())
+  ticketId  Int      @map("ticket_id")
+  messageId Int?     @map("message_id")
+  name      String   @db.VarChar(255)
+  mimeType  String   @map("mime_type") @db.VarChar(120)
+  size      Int
+  data      Bytes
+  createdAt DateTime @default(now()) @map("created_at")
+  ticket    Ticket   @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  message   TicketMessage? @relation(fields: [messageId], references: [id], onDelete: Cascade)
+
+  @@index([ticketId])
+  @@map("ticket_attachments")
+}
+
+/// Pessoa (nome + e-mail) que abriu chamados no HESK. O vínculo com o usuário é manual.
+model LegacyRequester {
+  id      Int      @id @default(autoincrement())
+  name    String   @db.VarChar(255)
+  email   String   @default("") @db.VarChar(255)
+  userId  Int?     @map("user_id")
+  user    User?    @relation(fields: [userId], references: [id])
+  tickets Ticket[]
+
+  @@unique([email, name])
+  @@map("legacy_requesters")
+}
+
+model TicketSettings {
+  id             Int       @id @default(1)
+  lastImportAt   DateTime? @map("last_import_at")
+  lastImportInfo String?   @map("last_import_info") @db.VarChar(500)
+
+  @@map("ticket_settings")
 }
