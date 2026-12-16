@@ -68,7 +68,7 @@ export function NewsCarousel({ items }: { items: Announcement[] }) {
                 aria-hidden={i !== selected}
                 className="min-w-0 flex-[0_0_100%]"
               >
-                {item.imageId && <FramedImage imageId={item.imageId} alt={item.title} className="aspect-video max-h-[min(460px,50vh)] sm:aspect-[21/9]" />}
+                {item.imageId && <FramedImage imageId={item.imageId} alt={item.title} className="aspect-[5/2] max-h-[300px] sm:aspect-[9/2]" />}
               </div>
             ))}
           </div>

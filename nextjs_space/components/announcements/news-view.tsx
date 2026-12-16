@@ -3,13 +3,12 @@
 import { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { ArrowRight, ArrowUpRight } from 'lucide-react'
-import { FramedImage } from '@/components/announcements/framed-image'
 import { NewsCarousel } from '@/components/announcements/news-carousel'
 import { RichContent } from '@/components/announcements/rich-content'
 import { Topbar } from '@/components/layout/topbar'
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion'
 import { Card } from '@/components/ui/card'
-import { Announcement, isInternalLink } from '@/lib/announcements'
+import { Announcement, IMAGE_PATH, isInternalLink } from '@/lib/announcements'
 import { cn } from '@/lib/utils'
 
 const REFRESH_MS = 60_000
@@ -66,7 +65,7 @@ function NewsCard({ item }: { item: Announcement }) {
       {...(!internal && { target: '_blank', rel: 'noopener noreferrer' })}
       className="group flex min-w-0 flex-[1_1_15rem] flex-col overflow-hidden rounded-lg border bg-background transition-colors hover:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
-      {item.imageId && <FramedImage imageId={item.imageId} alt="" className="h-44" />}
+      {item.imageId && <img src={IMAGE_PATH + item.imageId} alt="" className="h-44 w-full bg-muted object-cover" />}
       <div className="flex flex-1 items-start gap-3 p-4">
         <div className="min-w-0 flex-1">
           <h3 className="line-clamp-3 font-display font-semibold leading-snug [overflow-wrap:anywhere]">{item.title}</h3>
