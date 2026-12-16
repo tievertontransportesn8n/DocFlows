@@ -38,12 +38,32 @@ export function createPool(cfg: DataSourceConfig): Pool {
   })
 }
 
-/** Testa a conexão com um banco externo. */
+/**
+ * Testa a conexão com um banco externo. Conectar não basta: um database sem
+ * tabelas acessíveis (ex.: o `postgres` administrativo) é reportado como falha,
+ * com a lista dos databases do servidor.
+ */
 export async function testConnection(cfg: DataSourceConfig): Promise<{ ok: boolean; message: string; version?: string }> {
   const pool = createPool(cfg)
   try {
     const res = await pool.query('SELECT version() AS version')
-    return { ok: true, message: 'Conexão estabelecida com sucesso.', version: String(res.rows[0]?.version ?? '') }
+    const version = String(res.rows[0]?.version ?? '')
+    const tables = await pool.query(
+      "SELECT count(*)::int AS total FROM information_schema.tables WHERE table_schema NOT IN ('pg_catalog', 'information_schema')",
+    )
+    const total = Number(tables.rows[0]?.total ?? 0)
+    if (total === 0) {
+      const dbs = await pool.query(
+        'SELECT datname FROM pg_database WHERE NOT datistemplate AND datallowconn AND datname <> current_database() ORDER BY datname',
+      )
+      const others = dbs.rows.map((r) => r.datname).join(', ')
+      return {
+        ok: false,
+        message: `O servidor respondeu, mas o database "${cfg.database}" não tem tabelas acessíveis para este usuário.${others ? ` Outros databases no servidor: ${others}.` : ''}`,
+        version,
+      }
+    }
+    return { ok: true, message: `Conexão estabelecida com sucesso. Database "${cfg.database}" com ${total} tabela(s) acessível(is).`, version }
   } catch (err: any) {
     return { ok: false, message: err?.message ? String(err.message).slice(0, 400) : 'Falha ao conectar.' }
   } finally {
@@ -68,6 +88,18 @@ export function assertReadOnlySql(sql: string): string {
     throw new Error('A consulta contém um comando não permitido. Use apenas leitura.')
   }
   return trimmed
+}
+
+/** Traduz erros comuns de consulta, indicando em qual database ela foi executada. */
+export function describeQueryError(err: any, cfg: DataSourceConfig): Error {
+  const message = String(err?.message || 'Falha ao consultar o banco.')
+  if (err?.code === '42P01') {
+    return new Error(`Tabela não encontrada no database "${cfg.database}" (${message}). Confira o campo Database em Administração → Integração ou informe o schema na consulta (schema.tabela).`)
+  }
+  if (err?.code === '42501') {
+    return new Error(`O usuário "${cfg.username}" não tem permissão de leitura no database "${cfg.database}" (${message}).`)
+  }
+  return err instanceof Error ? err : new Error(message)
 }
 
 /** Executa uma consulta de leitura com limite de linhas. */

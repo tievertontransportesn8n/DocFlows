@@ -91,6 +91,7 @@ export function DataSourceManager() {
         return
       }
       setOpen(false)
+      if (data.test) setFeedback({ ok: !!data.test.ok, message: data.test.message || 'Sem resposta.' })
       await load()
     } finally {
       setSaving(false)
@@ -214,7 +215,7 @@ export function DataSourceManager() {
             <div className="sm:col-span-2 flex items-center justify-between rounded-md border px-3 py-2">
               <div>
                 <p className="text-sm font-medium">Login por esta tabela de usuários</p>
-                <p className="text-xs text-muted-foreground">Valida usuário e senha (bcrypt) direto no banco externo.</p>
+                <p className="text-xs text-muted-foreground">Valida usuário e senha (MD5 ou bcrypt) direto no banco externo.</p>
               </div>
               <Switch checked={form.authEnabled} onCheckedChange={(v) => setForm({ ...form, authEnabled: v })} />
             </div>
@@ -227,11 +228,11 @@ export function DataSourceManager() {
                   className="font-mono text-xs"
                   value={form.authSql}
                   onChange={(e) => setForm({ ...form, authSql: e.target.value })}
-                  placeholder="SELECT id, name, username, email, password_hash, role FROM users WHERE username = $1 OR email = $1"
+                  placeholder="select u.nomecomplusa as nome, u.nomeusa as usuario, u.senhausa as senha from appusu u where u.ativousa = 'S' and lower(u.nomeusa) = lower($1)"
                 />
                 <p className="text-xs text-muted-foreground">
-                  Recebe o login em <code className="rounded bg-muted px-1">$1</code>. Colunas aceitas: <code className="rounded bg-muted px-1">password_hash</code>,
-                  {' '}<code className="rounded bg-muted px-1">username</code>, <code className="rounded bg-muted px-1">email</code>, <code className="rounded bg-muted px-1">name</code> e <code className="rounded bg-muted px-1">role</code> (ADMIN).
+                  Recebe o login em <code className="rounded bg-muted px-1">$1</code>. Colunas aceitas: <code className="rounded bg-muted px-1">password_hash</code> ou <code className="rounded bg-muted px-1">senha</code>,
+                  {' '}<code className="rounded bg-muted px-1">username</code>, <code className="rounded bg-muted px-1">name</code> e <code className="rounded bg-muted px-1">role</code> (ADMIN).
                 </p>
               </div>
             )}

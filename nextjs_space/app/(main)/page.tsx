@@ -1,4 +1,5 @@
-import { auth } from '@/auth'
+import { getSessionUser, visibleDocsWhere } from '@/lib/permissions'
+import { canUseModule, docModule } from '@/lib/modules'
 import { prisma } from '@/lib/db'
 import { CATEGORIES } from '@/lib/constants'
 import { redirect } from 'next/navigation'
@@ -7,12 +8,13 @@ import { HomeContent } from '@/components/home-content'
 export const dynamic = 'force-dynamic'
 
 export default async function HomePage() {
-  const session = await auth()
-  if (!session?.user) redirect('/login')
-  const user = { name: session.user?.name ?? '', role: (session.user as any)?.role ?? '' }
+  const current = await getSessionUser()
+  if (!current) redirect('/login')
+  const user = { name: current.name ?? '', role: current.role }
+  const where = { AND: [visibleDocsWhere(current), { status: 'PUBLICADO' as const }] }
 
   const recentDocs = await prisma.document.findMany({
-    where: { status: 'PUBLICADO' },
+    where,
     orderBy: { updatedAt: 'desc' },
     take: 6,
     include: { author: { select: { name: true } } },
@@ -20,11 +22,11 @@ export default async function HomePage() {
 
   const countsByCategory = await prisma.document.groupBy({
     by: ['category'],
-    where: { status: 'PUBLICADO' },
+    where,
     _count: true,
   })
 
-  const categoryCounts = CATEGORIES.map((cat) => ({
+  const categoryCounts = CATEGORIES.filter((cat) => canUseModule(current, docModule(cat.value))).map((cat) => ({
     value: cat.value,
     label: cat.label,
     slug: cat.slug,

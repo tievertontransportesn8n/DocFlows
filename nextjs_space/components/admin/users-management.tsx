@@ -15,7 +15,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { RoleBadge } from '@/components/admin/role-badge'
 import { FadeIn } from '@/components/ui/animate'
 import { Search, Pencil, Users, Loader2, RefreshCw, Keyboard, AlertCircle, Settings2, UserPlus } from 'lucide-react'
-import { ORG_LEVELS, ORG_LEVEL_LABEL } from '@/lib/org-chart'
+import { InternalUsersTable } from '@/components/admin/internal-users-table'
+import { UserEditDialog, type CoordOption, type EditTarget, type LocalUser, type RoleOption, type SectorOption } from '@/components/admin/user-edit-dialog'
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { toast } from 'sonner'
 
 type Field = {
@@ -29,20 +31,6 @@ type Field = {
   sortOrder: number
 }
 
-type LocalUser = {
-  id: number
-  name: string
-  username: string | null
-  email: string
-  isActive: boolean
-  role: { id: number; name: string; label: string }
-  sector: { id: number; name: string } | null
-  coordination: { id: number; name: string } | null
-}
-
-type RoleOption = { id: number; name: string; label: string }
-type SectorOption = { id: number; name: string }
-type CoordOption = { id: number; name: string; sectorId: number }
 type DataSourceOption = { id: number; name: string }
 
 const FIELD_TYPES = ['text', 'number', 'date', 'datetime', 'boolean', 'badge', 'currency']
@@ -81,7 +69,6 @@ function pick(row: Record<string, unknown>, keys: string[]): string {
 function identityOf(row: Record<string, unknown>) {
   return {
     username: pick(row, ['username', 'usuario', 'user_name', 'login', 'user_login']),
-    email: pick(row, ['email', 'e_mail', 'mail']),
     name: pick(row, ['name', 'nome', 'full_name', 'nome_completo', 'display_name']),
   }
 }
@@ -110,17 +97,8 @@ export function UsersManagement() {
   const [fieldForm, setFieldForm] = useState({
     label: '', columnName: '', fieldType: 'text', sqlExpression: '', isVisible: true, isEditable: false, sortOrder: '0',
   })
-  const [permOpen, setPermOpen] = useState(false)
-  const [permRow, setPermRow] = useState<Record<string, unknown> | null>(null)
-  const [savingPerm, setSavingPerm] = useState(false)
-  const [permForm, setPermForm] = useState({ roleId: '3', sectorId: 'none', coordinationId: 'none', isActive: true })
-  const [createOpen, setCreateOpen] = useState(false)
-  const [savingCreate, setSavingCreate] = useState(false)
-  const emptyCreate = {
-    name: '', username: '', email: '', password: '', jobTitle: '',
-    roleId: '3', sectorId: 'none', coordinationId: 'none', orgLevel: 'COLABORADOR', isActive: true,
-  }
-  const [createForm, setCreateForm] = useState({ ...emptyCreate })
+  const [source, setSource] = useState<'external' | 'internal'>('external')
+  const [editing, setEditing] = useState<EditTarget | null>(null)
 
   const loadConfig = useCallback(async () => {
     try {
@@ -185,25 +163,15 @@ export function UsersManagement() {
 
   const localIndex = useMemo(() => {
     const byUsername = new Map<string, LocalUser>()
-    const byEmail = new Map<string, LocalUser>()
     for (const u of localUsers) {
       if (u.username) byUsername.set(u.username.toLowerCase(), u)
-      if (u.email) byEmail.set(u.email.toLowerCase(), u)
     }
-    return { byUsername, byEmail }
+    return { byUsername }
   }, [localUsers])
 
   function findLocal(row: Record<string, unknown>): LocalUser | null {
-    const { username, email } = identityOf(row)
-    if (username) {
-      const found = localIndex.byUsername.get(username.toLowerCase())
-      if (found) return found
-    }
-    if (email) {
-      const found = localIndex.byEmail.get(email.toLowerCase())
-      if (found) return found
-    }
-    return null
+    const { username } = identityOf(row)
+    return username ? localIndex.byUsername.get(username.toLowerCase()) ?? null : null
   }
 
   const visibleFields = useMemo(() => fields.filter((f) => f.isVisible && (columns.includes(f.columnName) || f.sqlExpression)), [fields, columns])
@@ -241,11 +209,11 @@ export function UsersManagement() {
       const isCtrlF4 = e.ctrlKey && e.key === 'F4'
       if (!isF2 && !isCtrlF4) return
       e.preventDefault()
-      if (!fieldOpen && !permOpen && !createOpen) setConfigOpen(true)
+      if (source === 'external' && !fieldOpen && !editing) setConfigOpen(true)
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [fieldOpen, permOpen, createOpen])
+  }, [source, fieldOpen, editing])
 
   async function saveField() {
     setSavingField(true)
@@ -323,103 +291,14 @@ export function UsersManagement() {
     }
   }
 
-  function openPermissions(row: Record<string, unknown>) {
-    const local = findLocal(row)
-    const identity = identityOf(row)
-    setPermRow(row)
-    setPermForm({
-      roleId: local ? String(local.role?.id ?? 3) : '3',
-      sectorId: local?.sector ? String(local.sector.id) : 'none',
-      coordinationId: local?.coordination ? String(local.coordination.id) : 'none',
-      isActive: local ? local.isActive : true,
-    })
-    if (!identity.username && !identity.email) {
-      toast.error('Esta linha não tem usuário nem e-mail. Mapeie a coluna com F2.')
-    }
-    setPermOpen(true)
-  }
-
-  async function savePermissions() {
-    if (!permRow) return
-    const identity = identityOf(permRow)
-    setSavingPerm(true)
-    try {
-      const res = await fetch('/api/admin/users-directory/permissions', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          username: identity.username || null,
-          email: identity.email || null,
-          name: identity.name || null,
-          roleId: Number(permForm.roleId),
-          sectorId: permForm.sectorId,
-          coordinationId: permForm.coordinationId,
-          isActive: permForm.isActive,
-        }),
-      })
-      const data = await res.json().catch(() => ({}))
-      if (!res.ok) {
-        toast.error(data?.error || 'Não foi possível salvar as permissões.')
-        return
-      }
-      toast.success('Permissões atualizadas')
-      setPermOpen(false)
-      await loadLocal()
-    } finally {
-      setSavingPerm(false)
-    }
-  }
-
-  const filteredCoords = permForm.sectorId !== 'none'
-    ? coords.filter((c) => c.sectorId === Number(permForm.sectorId))
-    : coords
-
-  const createCoords = createForm.sectorId !== 'none'
-    ? coords.filter((c) => c.sectorId === Number(createForm.sectorId))
-    : coords
-
-  function openCreate() {
-    setCreateForm({ ...emptyCreate, roleId: roles[0] ? String(roles[0].id) : '3' })
-    setCreateOpen(true)
-  }
-
-  async function saveCreate() {
-    if (!createForm.name.trim() || !createForm.email.trim() || !createForm.password) {
-      toast.error('Informe nome, e-mail e senha.')
+  function editExternal(row: Record<string, unknown>) {
+    const { username, name } = identityOf(row)
+    if (!username) {
+      toast.error('Esta linha não tem usuário. Mapeie a coluna com F2.')
       return
     }
-    setSavingCreate(true)
-    try {
-      const res = await fetch('/api/users', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          ...createForm,
-          name: createForm.name.trim(),
-          username: createForm.username.trim().toLowerCase(),
-          email: createForm.email.trim().toLowerCase(),
-          jobTitle: createForm.jobTitle.trim(),
-          roleId: Number(createForm.roleId),
-        }),
-      })
-      const data = await res.json().catch(() => ({}))
-      if (!res.ok) {
-        toast.error(data?.error || 'Não foi possível criar o usuário.')
-        return
-      }
-      toast.success(`Usuário ${data?.username || data?.name || ''} criado`)
-      setCreateOpen(false)
-      setCreateForm({ ...emptyCreate })
-      await Promise.all([loadRows(), loadLocal()])
-    } catch (e) {
-      console.error(e)
-      toast.error('Não foi possível criar o usuário.')
-    } finally {
-      setSavingCreate(false)
-    }
+    setEditing({ mode: 'external', username, name, local: findLocal(row) })
   }
-
-  const permIdentity = permRow ? identityOf(permRow) : { username: '', email: '', name: '' }
 
   return (
     <div>
@@ -432,16 +311,19 @@ export function UsersManagement() {
                 <Users className="h-6 w-6 text-primary" /> Gestão de Usuários
               </h1>
               <p className="text-muted-foreground text-sm">
-                {loading ? 'Consultando o banco…' : `${filtered.length} usuário(s) na origem de dados`}
+                {source === 'internal' ? `${localUsers.length} usuário(s) no DocFlows` : loading ? 'Consultando o banco…' : `${filtered.length} usuário(s) na origem de dados`}
               </p>
             </div>
             <div className="flex items-center gap-2">
-              <Button size="sm" onClick={openCreate}>
-                <UserPlus className="mr-1.5 h-4 w-4" /> Adicionar usuário
-              </Button>
-              <Button variant="outline" size="sm" onClick={() => setConfigOpen((v) => !v)}>
-                <Settings2 className="mr-1.5 h-4 w-4" /> Mapear campos (F2)
-              </Button>
+              {source === 'internal' ? (
+                <Button size="sm" onClick={() => setEditing({ mode: 'create' })}>
+                  <UserPlus className="mr-1.5 h-4 w-4" /> Adicionar usuário
+                </Button>
+              ) : (
+                <Button variant="outline" size="sm" onClick={() => setConfigOpen((v) => !v)}>
+                  <Settings2 className="mr-1.5 h-4 w-4" /> Mapear campos (F2)
+                </Button>
+              )}
               <Button variant="outline" size="sm" onClick={() => { loadRows(); loadLocal() }} disabled={loading}>
                 {loading ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : <RefreshCw className="mr-1.5 h-4 w-4" />}
                 Atualizar
@@ -449,6 +331,20 @@ export function UsersManagement() {
             </div>
           </div>
         </FadeIn>
+
+        <div className="space-y-2">
+          <Tabs value={source} onValueChange={(v) => setSource(v as 'external' | 'internal')}>
+            <TabsList>
+              <TabsTrigger value="external">Banco externo (Integração)</TabsTrigger>
+              <TabsTrigger value="internal">Banco interno (DocFlows)</TabsTrigger>
+            </TabsList>
+          </Tabs>
+          <p className="text-xs text-muted-foreground">
+            {source === 'external'
+              ? 'Usuários lidos do banco integrado, que nunca é alterado. Ao editar, o cadastro é carregado para o DocFlows.'
+              : 'Usuários gravados no DocFlows: os criados aqui e os já carregados do banco externo.'}
+          </p>
+        </div>
 
         <Dialog open={configOpen} onOpenChange={setConfigOpen}>
           <DialogContent className="max-w-4xl max-h-[85vh] overflow-y-auto">
@@ -474,11 +370,11 @@ export function UsersManagement() {
                     <Label htmlFor="users-list-sql">SQL da listagem</Label>
                     <Textarea
                       id="users-list-sql"
-                      rows={3}
+                      rows={8}
                       className="font-mono text-xs"
                       value={sql}
                       onChange={(e) => setSql(e.target.value)}
-                      placeholder="SELECT id, nome, usuario, email, setor FROM usuarios"
+                      placeholder="select u.nomecomplusa as nome, u.nomeusa as usuario, u.emailusa as email from appusu u"
                     />
                   </div>
                 </div>
@@ -524,6 +420,11 @@ export function UsersManagement() {
           </div>
         )}
 
+        {source === 'internal' && (
+          <InternalUsersTable users={localUsers} onEdit={(local) => setEditing({ mode: 'internal', local })} />
+        )}
+
+        {source === 'external' && <>
         {error && (
           <div className="flex items-start gap-2 rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
@@ -577,7 +478,7 @@ export function UsersManagement() {
                         <TableHead className="whitespace-nowrap">Perfil</TableHead>
                         <TableHead className="whitespace-nowrap">Setor</TableHead>
                         <TableHead className="whitespace-nowrap">Status</TableHead>
-                        <TableHead className="w-10"></TableHead>
+                        <TableHead className="sticky right-0 bg-card"><span className="sr-only">Ações</span></TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -604,12 +505,12 @@ export function UsersManagement() {
                                   {local.isActive ? 'Ativo' : 'Inativo'}
                                 </Badge>
                               ) : (
-                                <Badge variant="outline" className="text-[10px]">Sem permissão</Badge>
+                                <Badge variant="outline" className="text-[10px]">Não configurado</Badge>
                               )}
                             </TableCell>
-                            <TableCell>
-                              <Button variant="ghost" size="icon" onClick={() => openPermissions(row)} title="Permissões e setor">
-                                <Pencil className="h-4 w-4" />
+                            <TableCell className="sticky right-0 bg-card">
+                              <Button variant="outline" size="sm" onClick={() => editExternal(row)}>
+                                <Pencil className="mr-1.5 h-3.5 w-3.5" /> Editar
                               </Button>
                             </TableCell>
                           </TableRow>
@@ -626,6 +527,7 @@ export function UsersManagement() {
         <p className="text-xs text-muted-foreground">
           {filtered.length} registro(s) · {visibleFields.length} coluna(s) visível(is). Perfil, setor e status são gravados na base do DocFlows.
         </p>
+        </>}
 
         <Dialog open={fieldOpen} onOpenChange={setFieldOpen}>
           <DialogContent className="max-w-md">
@@ -686,155 +588,17 @@ export function UsersManagement() {
           </DialogContent>
         </Dialog>
 
-        <Dialog open={permOpen} onOpenChange={setPermOpen}>
-          <DialogContent className="max-w-lg">
-            <DialogHeader>
-              <DialogTitle>Permissões do usuário</DialogTitle>
-              <DialogDescription>
-                {permIdentity.name || permIdentity.username || permIdentity.email || 'Registro da origem de dados'}
-              </DialogDescription>
-            </DialogHeader>
-            <div className="space-y-4">
-              <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-1.5">
-                  <Label>Usuário</Label>
-                  <Input value={permIdentity.username || '—'} readOnly className="bg-muted/40" />
-                </div>
-                <div className="space-y-1.5">
-                  <Label>E-mail</Label>
-                  <Input value={permIdentity.email || '—'} readOnly className="bg-muted/40" />
-                </div>
-              </div>
-              <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-1.5">
-                  <Label>Perfil</Label>
-                  <Select value={permForm.roleId} onValueChange={(v: string) => setPermForm({ ...permForm, roleId: v })}>
-                    <SelectTrigger><SelectValue placeholder="Selecione" /></SelectTrigger>
-                    <SelectContent>
-                      {roles.map((r) => <SelectItem key={r.id} value={String(r.id)}>{r.label}</SelectItem>)}
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div className="space-y-1.5">
-                  <Label>Setor</Label>
-                  <Select value={permForm.sectorId} onValueChange={(v: string) => setPermForm({ ...permForm, sectorId: v, coordinationId: 'none' })}>
-                    <SelectTrigger><SelectValue placeholder="Nenhum" /></SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="none">Nenhum</SelectItem>
-                      {sectors.map((s) => <SelectItem key={s.id} value={String(s.id)}>{s.name}</SelectItem>)}
-                    </SelectContent>
-                  </Select>
-                </div>
-              </div>
-              <div className="space-y-1.5">
-                <Label>Coordenação</Label>
-                <Select value={permForm.coordinationId} onValueChange={(v: string) => setPermForm({ ...permForm, coordinationId: v })}>
-                  <SelectTrigger><SelectValue placeholder="Nenhuma" /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="none">Nenhuma</SelectItem>
-                    {filteredCoords.map((c) => <SelectItem key={c.id} value={String(c.id)}>{c.name}</SelectItem>)}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="flex items-center gap-3">
-                <Switch checked={permForm.isActive} onCheckedChange={(v: boolean) => setPermForm({ ...permForm, isActive: v })} />
-                <Label>{permForm.isActive ? 'Ativo' : 'Inativo'}</Label>
-              </div>
-            </div>
-            <DialogFooter>
-              <Button variant="outline" onClick={() => setPermOpen(false)}>Cancelar</Button>
-              <Button onClick={savePermissions} disabled={savingPerm}>{savingPerm ? 'Salvando…' : 'Salvar'}</Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
-
-        <Dialog open={createOpen} onOpenChange={setCreateOpen}>
-          <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
-            <DialogHeader>
-              <DialogTitle className="flex items-center gap-2"><UserPlus className="h-4 w-4" /> Adicionar usuário</DialogTitle>
-              <DialogDescription>
-                Cadastro manual na base do DocFlows. O usuário passa a aparecer também na listagem vinda do banco.
-              </DialogDescription>
-            </DialogHeader>
-            <div className="grid gap-3">
-              <div className="grid gap-3 sm:grid-cols-2">
-                <div className="space-y-1.5">
-                  <Label htmlFor="nu-name">Nome *</Label>
-                  <Input id="nu-name" value={createForm.name} onChange={(e) => setCreateForm({ ...createForm, name: e.target.value })} placeholder="Nome completo" />
-                </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="nu-username">Usuário</Label>
-                  <Input id="nu-username" className="font-mono text-sm" value={createForm.username} onChange={(e) => setCreateForm({ ...createForm, username: e.target.value })} placeholder="joao.silva" />
-                  <p className="text-xs text-muted-foreground">Login pelo usuário. 3 a 60 caracteres.</p>
-                </div>
-              </div>
-              <div className="grid gap-3 sm:grid-cols-2">
-                <div className="space-y-1.5">
-                  <Label htmlFor="nu-email">E-mail *</Label>
-                  <Input id="nu-email" type="email" value={createForm.email} onChange={(e) => setCreateForm({ ...createForm, email: e.target.value })} placeholder="joao@empresa.com" />
-                </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="nu-password">Senha *</Label>
-                  <Input id="nu-password" type="password" value={createForm.password} onChange={(e) => setCreateForm({ ...createForm, password: e.target.value })} placeholder="Mínimo 6 caracteres" />
-                </div>
-              </div>
-              <div className="grid gap-3 sm:grid-cols-2">
-                <div className="space-y-1.5">
-                  <Label>Perfil *</Label>
-                  <Select value={createForm.roleId} onValueChange={(v: string) => setCreateForm({ ...createForm, roleId: v })}>
-                    <SelectTrigger><SelectValue placeholder="Selecione" /></SelectTrigger>
-                    <SelectContent>
-                      {roles.map((r) => <SelectItem key={r.id} value={String(r.id)}>{r.label}</SelectItem>)}
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="nu-job">Cargo</Label>
-                  <Input id="nu-job" value={createForm.jobTitle} onChange={(e) => setCreateForm({ ...createForm, jobTitle: e.target.value })} placeholder="Analista de Logística" />
-                </div>
-              </div>
-              <div className="grid gap-3 sm:grid-cols-2">
-                <div className="space-y-1.5">
-                  <Label>Setor</Label>
-                  <Select value={createForm.sectorId} onValueChange={(v: string) => setCreateForm({ ...createForm, sectorId: v, coordinationId: 'none' })}>
-                    <SelectTrigger><SelectValue placeholder="Nenhum" /></SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="none">Nenhum</SelectItem>
-                      {sectors.map((s) => <SelectItem key={s.id} value={String(s.id)}>{s.name}</SelectItem>)}
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div className="space-y-1.5">
-                  <Label>Coordenação</Label>
-                  <Select value={createForm.coordinationId} onValueChange={(v: string) => setCreateForm({ ...createForm, coordinationId: v })}>
-                    <SelectTrigger><SelectValue placeholder="Nenhuma" /></SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="none">Nenhuma</SelectItem>
-                      {createCoords.map((c) => <SelectItem key={c.id} value={String(c.id)}>{c.name}</SelectItem>)}
-                    </SelectContent>
-                  </Select>
-                </div>
-              </div>
-              <div className="space-y-1.5">
-                <Label>Nível no organograma</Label>
-                <Select value={createForm.orgLevel} onValueChange={(v: string) => setCreateForm({ ...createForm, orgLevel: v })}>
-                  <SelectTrigger><SelectValue placeholder="Selecione" /></SelectTrigger>
-                  <SelectContent>
-                    {ORG_LEVELS.map((level) => <SelectItem key={level} value={level}>{ORG_LEVEL_LABEL[level]}</SelectItem>)}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="flex items-center gap-3 rounded-md border px-3 py-2">
-                <Switch checked={createForm.isActive} onCheckedChange={(v: boolean) => setCreateForm({ ...createForm, isActive: v })} />
-                <Label>{createForm.isActive ? 'Ativo' : 'Inativo'}</Label>
-              </div>
-            </div>
-            <DialogFooter>
-              <Button variant="outline" onClick={() => setCreateOpen(false)}>Cancelar</Button>
-              <Button onClick={saveCreate} disabled={savingCreate}>{savingCreate ? 'Criando…' : 'Criar usuário'}</Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
+        {editing && (
+          <UserEditDialog
+            key={editing.mode === 'create' ? 'create' : editing.mode === 'internal' ? editing.local.id : editing.username}
+            target={editing}
+            roles={roles}
+            sectors={sectors}
+            coords={coords}
+            onClose={() => setEditing(null)}
+            onSaved={loadLocal}
+          />
+        )}
       </div>
     </div>
   )

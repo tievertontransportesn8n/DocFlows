@@ -122,7 +122,7 @@ netsh advfirewall firewall add rule name="DocFlows 3000" dir=in action=allow pro
 |---|---|---|
 | Administrador | `admin` | `admin123` |
 
-O login é feito por **usuário + senha** (o e-mail continua aceito como alternativa). O administrador define perfil e setor em **Administração → Usuários**, que lê os usuários direto do banco configurado (seção 8.1). A senha fica na tabela `users` (bcrypt) ou na tabela do seu banco, via login externo (seção 8.2).
+O login é feito por **usuário + senha**. O administrador define perfil e setor em **Administração → Usuários**, que lê os usuários direto do banco configurado (seção 8.1). A senha fica na tabela `users` (bcrypt) ou na tabela do seu banco, via login externo (seção 8.2).
 
 ---
 
@@ -187,28 +187,39 @@ A aba **Administração → Usuários** não usa telas: ela executa um `SELECT` 
 
 1. Abra **Administração → Usuários** e clique em **Origem dos dados**.
 2. Escolha a **fonte de dados** (cadastrada em **Administração → Integração**).
-3. Informe o `SELECT` dos usuários, por exemplo:
+3. Informe o `SELECT` dos usuários. A consulta padrão lê a base do ERP (`appusu`):
    ```sql
-   SELECT id, nome, usuario, email, setor, cargo, ativo FROM usuarios
+   select u.nomecomplusa                                                as nome,
+          u.nomeusa                                                     as usuario,
+          u.senhausa                                                    as senha,
+          case when u.ativousa = 'S' then 'Ativo' else 'Inativo' end    as situacao,
+          u.emailusa                                                    as email
+     from appusu u
+    where (u.ativousa = 'S' or u.ativousa = 'A')
    ```
-4. Clique em **Salvar origem**. As colunas retornadas são mapeadas automaticamente.
+   A coluna `senha` é lida pela consulta, mas nunca é devolvida pela API nem exibida.
+4. Clique em **Salvar consulta e carregar campos**. As colunas retornadas são mapeadas automaticamente e os campos da consulta anterior que deixaram de existir são removidos (campos com SQL próprio são mantidos).
 5. Clique no cabeçalho de uma coluna e pressione `F2` (ou `Ctrl+F4`) para ajustar **rótulo**, **chave**, **SQL do campo**, **tipo**, **ordem** e visibilidade.
-6. No ícone de lápis de cada linha, defina **perfil**, **setor**, **coordenação** e **status**.
+6. Clique em **Editar** na linha para definir **nome**, **cargo**, **setor**, **coordenação**, **perfil**, **nível**, **status** e **o que o usuário pode usar**.
 
-Como funciona a gravação: perfil, setor, coordenação e status são gravados na tabela local `users`, usando o **usuário** ou o **e-mail** da linha como chave. Se o usuário ainda não existir localmente, ele é criado. Por isso o `SELECT` precisa devolver ao menos uma coluna de usuário (`username`, `usuario`, `login`) ou de e-mail (`email`, `e_mail`).
+O banco externo serve apenas como carga de dados e **nunca é alterado**. Depois de carregado, o cadastro editado no DocFlows prevalece sobre a origem.
+
+Como funciona a gravação: todos os dados da edição são gravados na tabela local `users`, usando somente o **usuário** da linha como chave (o e-mail é apenas exibido). Se o usuário ainda não existir localmente, ele é criado. Por isso o `SELECT` precisa devolver uma coluna de usuário (`username`, `usuario` ou `login`).
 
 A consulta é somente leitura (`SELECT`/`WITH`), com limite de 500 linhas e timeout de 15s.
 
-### 8.1.1 Cadastro manual de usuário
+### 8.1.1 Banco externo x banco interno
 
-As duas formas convivem: além de ler do banco, a aba **Administração → Usuários** tem o botão **Adicionar usuário**, que grava direto na tabela local `users`.
+No topo da aba **Administração → Usuários** há um seletor:
 
-1. Clique em **Adicionar usuário** (canto superior direito).
-2. Preencha **nome**, **usuário** (login, 3 a 60 caracteres, opcional), **e-mail** e **senha** (mínimo 6 caracteres).
-3. Defina **perfil**, **cargo**, **setor**, **coordenação**, **nível no organograma** e **status**.
-4. Clique em **Criar usuário**. A senha é gravada com bcrypt e o login passa a funcionar imediatamente por usuário ou e-mail.
+- **Banco externo (Integração)**: usuários lidos do banco integrado.
+- **Banco interno (DocFlows)**: usuários gravados no DocFlows, criados manualmente ou já carregados do banco externo. Aqui ficam o botão **Adicionar usuário** e a troca de senha local.
 
-O registro criado aparece na mesma listagem, porque a origem padrão consulta a tabela `users`. A rota é `POST /api/users` (somente ADMIN, com auditoria `CREATE_USER`); e-mail e usuário duplicados retornam 409.
+Usuário é obrigatório e único (3 a 60 caracteres); senha com mínimo de 6, gravada em bcrypt. Rotas: `GET/POST /api/users` e `PUT /api/users/[id]` (somente ADMIN, com auditoria).
+
+### 8.1.2 Módulos por usuário
+
+Na edição, marque o que o usuário pode usar: Organograma, Lembretes, Kanban e cada categoria de documentação. Sem configuração, tudo fica liberado; `ADMIN` acessa sempre tudo. A regra vale no servidor (páginas, APIs e busca) e mudanças de perfil, setor, módulos ou inativação têm efeito imediato, sem novo login. Os módulos bloqueados ficam em `users.blocked_modules` (`lib/modules.ts`).
 
 ---
 
@@ -218,13 +229,14 @@ O registro criado aparece na mesma listagem, porque a origem padrão consulta a 
 2. Ative **Login por esta tabela de usuários**.
 3. Informe o SQL de autenticação, que recebe o login em `$1`:
    ```sql
-   SELECT id, name, username, email, password_hash, role
-   FROM users
-   WHERE username = $1 OR email = $1
+   select u.nomecomplusa as nome, u.nomeusa as usuario, u.senhausa as senha
+     from appusu u
+    where u.ativousa = 'S'
+      and lower(u.nomeusa) = lower($1)
    ```
 4. Salve. O login tenta primeiro a tabela local e, se não encontrar, valida no banco externo.
 
-Regras: a senha precisa estar em **bcrypt** (`$2a$`/`$2b$`); senhas em texto puro são recusadas. Colunas aceitas: `password_hash` (ou `senha`/`password`), `username` (ou `usuario`/`login`), `email`, `name` (ou `nome`) e `role` (ou `perfil`) — `ADMIN` concede administração, qualquer outro valor entra como `LEITOR`. O usuário validado é espelhado na tabela local para a sessão e o filtro de setor funcionarem.
+Regras: a senha precisa estar em **MD5 hexadecimal** (formato de `appusu.senhausa`) ou **bcrypt**; senhas em texto puro são recusadas. A senha externa nunca é copiada para o DocFlows, e usuários inativados no DocFlows continuam bloqueados mesmo com a senha certa. Colunas aceitas: `password_hash` (ou `senha`/`password`), `username` (ou `usuario`/`login`), `name` (ou `nome`) e `role` (ou `perfil`) — `ADMIN` concede administração, qualquer outro valor entra como `LEITOR`. O usuário validado é espelhado na tabela local para a sessão e o filtro de setor funcionarem.
 
 ---
 
@@ -291,7 +303,9 @@ openssl rand -base64 32
 
 ## 13. Problemas comuns
 
-**“Usuário ou senha incorretos”** — confirme o usuário no banco (`SELECT username, email, is_active FROM users;`) e que a senha foi gravada em bcrypt.
+**“Usuário ou senha incorretos”** — confirme o usuário no banco (`SELECT username, is_active FROM users;`) e que a senha foi gravada em bcrypt.
+
+**“Tabela não encontrada no database …”** — a conexão funciona, mas aponta para o database errado (ex.: `postgres` em vez de `Rodoeverton_Homologacao`). Corrija o campo **Database** em **Administração → Integração**. O botão **Testar** acusa databases sem tabelas e lista os demais do servidor.
 
 **“Falha ao consultar o banco externo”** — use **Testar** na tela de Integração; verifique firewall entre o servidor do DocFlows e o banco, e se o usuário tem `SELECT`.
 

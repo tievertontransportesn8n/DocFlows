@@ -6,11 +6,11 @@ import bcrypt from 'bcryptjs'
 
 export async function POST(req: Request) {
   try {
-    const { email, password } = await req.json()
-    if (!email || !password) {
-      return NextResponse.json({ error: 'E-mail e senha são obrigatórios.' }, { status: 400 })
+    const { username, password } = await req.json()
+    if (!username || !password) {
+      return NextResponse.json({ error: 'Usuário e senha são obrigatórios.' }, { status: 400 })
     }
-    const user = await prisma.user.findUnique({ where: { email }, include: { role: true } })
+    const user = await prisma.user.findUnique({ where: { username: String(username).trim().toLowerCase() }, include: { role: true } })
     if (!user || !user.isActive) {
       return NextResponse.json({ error: 'Credenciais inválidas.' }, { status: 401 })
     }
@@ -18,7 +18,7 @@ export async function POST(req: Request) {
     if (!valid) {
       return NextResponse.json({ error: 'Credenciais inválidas.' }, { status: 401 })
     }
-    return NextResponse.json({ ok: true, user: { id: user.id, name: user.name, email: user.email, role: user.role.name } })
+    return NextResponse.json({ ok: true, user: { id: user.id, name: user.name, username: user.username, role: user.role.name } })
   } catch (e: any) {
     return NextResponse.json({ error: 'Erro interno.' }, { status: 500 })
   }

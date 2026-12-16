@@ -1,4 +1,5 @@
 import { auth } from '@/auth'
+import { canEditDocument, canViewDocument } from '@/lib/permissions'
 import { prisma } from '@/lib/db'
 import { redirect, notFound } from 'next/navigation'
 import { getCategoryBySlug } from '@/lib/constants'
@@ -19,9 +20,9 @@ export default async function DocumentPage({ params }: { params: Promise<{ categ
     where: { slug },
     include: { author: { select: { id: true, name: true } }, sector: true, coordination: true },
   })
-  if (!doc) notFound()
+  if (!doc || !canViewDocument(user, doc)) notFound()
 
-  const canEdit = user.role === 'ADMIN' || (user.canEditDocs && (String(doc.authorId) === user.id || (user.sectorId && doc.sectorId === user.sectorId)))
+  const canEdit = canEditDocument(user, doc)
 
   return (
     <DocumentViewer

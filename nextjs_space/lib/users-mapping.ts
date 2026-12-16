@@ -1,4 +1,4 @@
-import { assertReadOnlySql, createPool, type DataSourceConfig, type QueryResult } from '@/lib/external-db'
+import { assertReadOnlySql, createPool, describeQueryError, type DataSourceConfig, type QueryResult } from '@/lib/external-db'
 
 export type UserFieldMapping = { columnName: string; label: string; fieldType: string; sqlExpression: string | null; isVisible: boolean; isEditable: boolean; sortOrder: number }
 const sensitive = /password|senha|hash|token|secret/i
@@ -40,6 +40,6 @@ export async function queryUsers(cfg: DataSourceConfig, baseSql: string, fields:
     return { rows, columns, rowCount: rows.length, truncated: result.rows.length > 500 }
   } catch (e) {
     await client.query('ROLLBACK').catch(() => {})
-    throw e
+    throw describeQueryError(e, cfg)
   } finally { client.release(); await pool.end() }
 }

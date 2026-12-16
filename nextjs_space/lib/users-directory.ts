@@ -3,8 +3,14 @@ import { prisma } from '@/lib/db'
 /** Slug interno da origem de usuários. Não aparece como tela no menu. */
 export const USERS_DIRECTORY_SLUG = '__usuarios'
 
-export const DEFAULT_USERS_SQL =
-  'SELECT id, name, username, email, job_title, is_active, last_login_at, created_at FROM users'
+/** Base de usuários do ERP. A coluna `senha` nunca é devolvida pela API (ver users-mapping). */
+export const DEFAULT_USERS_SQL = `select u.nomecomplusa                                                as nome,
+       u.nomeusa                                                     as usuario,
+       u.senhausa                                                    as senha,
+       case when u.ativousa = 'S' then 'Ativo' else 'Inativo' end    as situacao,
+       u.emailusa                                                    as email
+  from appusu u
+ where (u.ativousa = 'S' or u.ativousa = 'A')`
 
 export const FIELD_LABELS: Record<string, string> = {
   id: 'ID',
@@ -19,6 +25,7 @@ export const FIELD_LABELS: Record<string, string> = {
   cargo: 'Cargo',
   is_active: 'Ativo',
   ativo: 'Ativo',
+  situacao: 'Situação',
   last_login_at: 'Último acesso',
   created_at: 'Criado em',
   role: 'Perfil',
@@ -40,17 +47,16 @@ function guessType(column: string): string {
   const c = column.toLowerCase()
   if (/(^|_)(is_|ativo|active|flag|enabled)/.test(c)) return 'boolean'
   if (/_at$|_em$|data/.test(c)) return 'datetime'
+  if (/^(situacao|status)$/.test(c)) return 'badge'
   return 'text'
 }
 
 const DEFAULT_FIELDS = [
-  { columnName: 'name', label: 'Nome', fieldType: 'text', sortOrder: 1 },
-  { columnName: 'username', label: 'Usuário', fieldType: 'text', sortOrder: 2 },
-  { columnName: 'email', label: 'E-mail', fieldType: 'text', sortOrder: 3 },
-  { columnName: 'job_title', label: 'Cargo', fieldType: 'text', sortOrder: 4 },
-  { columnName: 'is_active', label: 'Ativo', fieldType: 'boolean', sortOrder: 5 },
-  { columnName: 'last_login_at', label: 'Último acesso', fieldType: 'datetime', sortOrder: 6 },
-  { columnName: 'created_at', label: 'Criado em', fieldType: 'datetime', sortOrder: 7 },
+  { columnName: 'nome', label: 'Nome', fieldType: 'text', sortOrder: 1 },
+  { columnName: 'usuario', label: 'Usuário', fieldType: 'text', sortOrder: 2 },
+  { columnName: 'senha', label: 'Senha', fieldType: 'text', sortOrder: 3, isVisible: false },
+  { columnName: 'situacao', label: 'Situação', fieldType: 'badge', sortOrder: 4 },
+  { columnName: 'email', label: 'E-mail', fieldType: 'text', sortOrder: 5 },
 ]
 
 const FIELDS_ORDER = [{ sortOrder: 'asc' as const }, { id: 'asc' as const }]
@@ -97,6 +103,16 @@ export async function ensureUsersDirectory() {
   }
 
   return screen
+}
+
+/**
+ * Remove mapeamentos diretos de colunas que a nova consulta não devolve mais.
+ * Campos com SQL próprio são preservados. Usar só ao salvar uma nova consulta.
+ */
+export async function pruneStaleFields(screenId: number, columns: string[]) {
+  await prisma.fieldMapping.deleteMany({
+    where: { screenId, columnName: { notIn: columns }, OR: [{ sqlExpression: null }, { sqlExpression: '' }] },
+  })
 }
 
 /** Cria mapeamentos para colunas novas devolvidas pelo SELECT. */

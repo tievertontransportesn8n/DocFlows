@@ -3,6 +3,8 @@ export const dynamic = 'force-dynamic'
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/db'
 import { getCurrentUser, audit } from '@/lib/screen-access'
+import { getSessionUser } from '@/lib/permissions'
+import { canUseModule } from '@/lib/modules'
 import { isOrgLevel, type OrgLevel } from '@/lib/org-chart'
 
 function optionalId(value: unknown): number | null {
@@ -15,6 +17,7 @@ function optionalId(value: unknown): number | null {
 export async function GET() {
   const current = await getCurrentUser()
   if (!current) return NextResponse.json({ error: 'Não autenticado.' }, { status: 401 })
+  if (!canUseModule(await getSessionUser(), 'ORGANOGRAMA')) return NextResponse.json({ error: 'Acesso negado.' }, { status: 403 })
 
   const [sectors, coordinations, users] = await Promise.all([
     prisma.sector.findMany({ orderBy: { name: 'asc' }, select: { id: true, name: true, slug: true, isActive: true } }),
@@ -28,7 +31,6 @@ export async function GET() {
         id: true,
         name: true,
         username: true,
-        email: true,
         jobTitle: true,
         orgLevel: true,
         orgOrder: true,

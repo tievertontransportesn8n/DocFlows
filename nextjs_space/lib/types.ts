@@ -1,7 +1,6 @@
 export type UserSession = {
   id: string
   name?: string | null
-  email?: string | null
   role: string
   roleLabel: string
   roleId: number
@@ -10,6 +9,7 @@ export type UserSession = {
   sectorName: string | null
   coordinationName: string | null
   jobTitle: string | null
+  blockedModules: string[]
   canViewAll: boolean
   canCreateDocs: boolean
   canEditDocs: boolean

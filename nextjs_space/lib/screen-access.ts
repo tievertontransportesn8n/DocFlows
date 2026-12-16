@@ -4,7 +4,6 @@ import { prisma } from '@/lib/db'
 export type CurrentUser = {
   id: number
   name: string
-  email: string
   role: string
   sectorId: number | null
   sectorName: string | null
@@ -19,7 +18,6 @@ export async function getCurrentUser(): Promise<CurrentUser | null> {
   return {
     id: Number(u.id),
     name: u.name ?? '',
-    email: u.email ?? '',
     role: u.role ?? 'LEITOR',
     sectorId: u.sectorId ?? null,
     sectorName: u.sectorName ?? null,

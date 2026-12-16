@@ -5,16 +5,11 @@ import { NextResponse } from 'next/server'
 import bcrypt from 'bcryptjs'
 import { prisma } from '@/lib/db'
 import { getCurrentUser, audit } from '@/lib/screen-access'
-
-function optionalId(value: unknown): number | null {
-  if (value === null || value === undefined || value === '' || value === 'none') return null
-  const n = Number(value)
-  return Number.isFinite(n) ? n : null
-}
+import { assertNotSelfLockout, parseUserAccess } from '@/lib/user-access'
 
 /**
- * Grava perfil/setor/coordenação/status do usuário vindo do banco externo
- * na tabela local `users` (chave: username ou e-mail).
+ * Carrega/edita no DocFlows um usuário vindo do banco externo (chave: username).
+ * Grava somente na tabela local `users`; o banco de origem nunca é alterado.
  */
 export async function PUT(req: Request) {
   const current = await getCurrentUser()
@@ -23,66 +18,31 @@ export async function PUT(req: Request) {
   const body = await req.json().catch(() => null)
   if (!body) return NextResponse.json({ error: 'Corpo inválido.' }, { status: 400 })
 
-  const roleId = Number(body.roleId)
-  if (!Number.isFinite(roleId)) return NextResponse.json({ error: 'Selecione um perfil.' }, { status: 400 })
-
-  const username = String(body.username ?? '').trim().toLowerCase() || null
-  const email = String(body.email ?? '').trim().toLowerCase() || null
-  if (!username && !email) {
-    return NextResponse.json(
-      { error: 'A linha não possui usuário nem e-mail. Mapeie a coluna de usuário ou e-mail com F2.' },
-      { status: 400 },
-    )
+  const username = String(body.username ?? '').trim().toLowerCase()
+  if (!username) {
+    return NextResponse.json({ error: 'A linha não possui usuário. Mapeie a coluna de usuário com F2.' }, { status: 400 })
+  }
+  if (username.length > 60) {
+    return NextResponse.json({ error: 'O usuário excede 60 caracteres.' }, { status: 400 })
   }
 
-  const name = String(body.name ?? '').trim() || username || email || 'Usuário'
-  const sectorId = optionalId(body.sectorId)
-  const coordinationId = optionalId(body.coordinationId)
-  const isActive = body.isActive !== false
+  try {
+    const data = await parseUserAccess(body)
+    const existing = await prisma.user.findUnique({ where: { username }, select: { id: true } })
+    if (existing) await assertNotSelfLockout(current.id, existing.id, data)
 
-  let existing = username ? await prisma.user.findUnique({ where: { username } }) : null
-  if (!existing && email) existing = await prisma.user.findUnique({ where: { email } })
-
-  if (existing) {
-    const updated = await prisma.user.update({
-      where: { id: existing.id },
-      data: {
-        name,
-        roleId,
-        sectorId,
-        coordinationId,
-        isActive,
-        ...(username && !existing.username ? { username } : {}),
-      },
-      include: { role: true, sector: true, coordination: true },
+    const saved = existing
+      ? await prisma.user.update({ where: { id: existing.id }, data, select: { id: true, username: true } })
+      : await prisma.user.create({
+          // Senha local aleatória: o acesso continua sendo validado no banco de origem.
+          data: { ...data, username, passwordHash: await bcrypt.hash(randomUUID(), 10) },
+          select: { id: true, username: true },
+        })
+    await audit(current.id, existing ? 'UPDATE_USER_PERMISSION' : 'CREATE_USER_PERMISSION', 'user', saved.id, {
+      roleId: data.roleId, sectorId: data.sectorId, isActive: data.isActive, blockedModules: data.blockedModules,
     })
-    await audit(current.id, 'UPDATE_USER_PERMISSION', 'user', updated.id, { roleId, sectorId })
-    return NextResponse.json({ ok: true, user: updated })
+    return NextResponse.json({ ok: true, user: saved })
+  } catch (e: any) {
+    return NextResponse.json({ error: e?.message || 'Não foi possível salvar.' }, { status: 400 })
   }
-
-  let finalEmail = email
-  if (!finalEmail) {
-    const base = (username || 'usuario').replace(/[^a-z0-9._-]/g, '') || 'usuario'
-    finalEmail = `${base}@diretorio.local`
-    let n = 1
-    while (await prisma.user.findUnique({ where: { email: finalEmail } })) {
-      finalEmail = `${base}${n++}@diretorio.local`
-    }
-  }
-
-  const created = await prisma.user.create({
-    data: {
-      name,
-      username,
-      email: finalEmail,
-      passwordHash: await bcrypt.hash(randomUUID(), 10),
-      roleId,
-      sectorId,
-      coordinationId,
-      isActive,
-    },
-    include: { role: true, sector: true, coordination: true },
-  })
-  await audit(current.id, 'CREATE_USER_PERMISSION', 'user', created.id, { roleId, sectorId })
-  return NextResponse.json({ ok: true, user: created })
 }

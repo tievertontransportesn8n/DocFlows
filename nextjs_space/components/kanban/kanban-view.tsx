@@ -23,7 +23,7 @@ type Drop = { bucketId: string; index: number } | null
 export function KanbanView() {
   const { data: session } = useSession()
   const u = session?.user as any
-  const user: string | null = u?.id ?? u?.email ?? null
+  const user: string | null = u?.id ?? null
 
   const [state, setState] = useState<KanbanState>({ boards: [], activeBoardId: null })
   const [loaded, setLoaded] = useState(false)

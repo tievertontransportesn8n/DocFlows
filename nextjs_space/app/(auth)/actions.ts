@@ -5,7 +5,7 @@ import { AuthError } from 'next-auth'
 import { isRedirectError } from 'next/dist/client/components/redirect-error'
 
 export async function loginAction(formData: FormData) {
-  const username = (formData.get('username') ?? formData.get('email')) as string
+  const username = formData.get('username') as string
   const password = formData.get('password') as string
   if (!username || !password) {
     return { error: 'Usuário e senha são obrigatórios.' }

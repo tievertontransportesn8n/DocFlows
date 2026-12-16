@@ -1,3 +1,4 @@
+import { createHash, timingSafeEqual } from 'crypto'
 import bcrypt from 'bcryptjs'
 import { prisma } from '@/lib/db'
 import { createPool, assertReadOnlySql } from '@/lib/external-db'
@@ -7,9 +8,7 @@ export type ExternalIdentity = {
   externalId: string | null
   name: string | null
   username: string | null
-  email: string | null
   role: string | null
-  passwordHash: string
 }
 
 /** Busca o primeiro valor presente entre os nomes de coluna aceitos. */
@@ -23,14 +22,28 @@ function pick(row: Record<string, unknown>, keys: string[]): string | null {
 
 const HASH_KEYS = ['password_hash', 'senha_hash', 'passwordhash', 'senha', 'password', 'passwd']
 const USER_KEYS = ['username', 'usuario', 'login', 'user_name']
-const EMAIL_KEYS = ['email', 'e_mail', 'mail']
 const NAME_KEYS = ['name', 'nome', 'full_name', 'nome_completo']
 const ROLE_KEYS = ['role', 'perfil', 'papel']
 const ID_KEYS = ['id', 'user_id', 'usuario_id']
 
 /**
+ * Confere a senha digitada com o hash do banco externo.
+ * Aceita bcrypt e MD5 em hexadecimal (formato de `appusu.senhausa`).
+ * Qualquer outro formato, inclusive texto puro, é recusado.
+ */
+export async function verifyExternalPassword(password: string, stored: string): Promise<boolean> {
+  const hash = stored.trim()
+  if (/^\$2[aby]\$/.test(hash)) return bcrypt.compare(password, hash)
+  if (/^[0-9a-f]{32}$/i.test(hash)) {
+    const digest = createHash('md5').update(password, 'utf8').digest()
+    return timingSafeEqual(digest, Buffer.from(hash, 'hex'))
+  }
+  return false
+}
+
+/**
  * Autentica o usuário contra as fontes de dados externas marcadas com authEnabled.
- * A consulta configurada recebe o login em $1 e deve retornar a senha em bcrypt.
+ * A consulta configurada recebe o login em $1 e deve retornar o hash da senha.
  */
 export async function authenticateExternal(login: string, password: string): Promise<ExternalIdentity | null> {
   const sources = await prisma.dataSource.findMany({
@@ -54,26 +67,19 @@ export async function authenticateExternal(login: string, password: string): Pro
         ssl: ds.ssl,
       })
       const res = await pool.query(sql, [login])
-      const row = res.rows?.[0] as Record<string, unknown> | undefined
-      if (!row) continue
-
-      const passwordHash = pick(row, HASH_KEYS)
-      if (!passwordHash) continue
-      // Somente hashes bcrypt são aceitos: nunca comparamos senha em texto puro.
-      if (!passwordHash.startsWith('$2')) continue
-
-      const ok = await bcrypt.compare(password, passwordHash)
-      if (!ok) continue
-
-      return {
-        externalId: pick(row, ID_KEYS),
-        name: pick(row, NAME_KEYS),
-        username: pick(row, USER_KEYS),
-        email: pick(row, EMAIL_KEYS),
-        role: pick(row, ROLE_KEYS),
-        passwordHash,
+      // O ERP pode ter o mesmo login em grafias diferentes: vale a linha cuja senha confere.
+      for (const row of res.rows as Record<string, unknown>[]) {
+        const stored = pick(row, HASH_KEYS)
+        if (!stored || !(await verifyExternalPassword(password, stored))) continue
+        return {
+          externalId: pick(row, ID_KEYS),
+          name: pick(row, NAME_KEYS),
+          username: pick(row, USER_KEYS),
+          role: pick(row, ROLE_KEYS),
+        }
       }
-    } catch {
+    } catch (e: any) {
+      console.error(`EXTERNAL_AUTH fonte ${ds.id}:`, e?.message)
       continue
     } finally {
       await pool?.end().catch(() => {})

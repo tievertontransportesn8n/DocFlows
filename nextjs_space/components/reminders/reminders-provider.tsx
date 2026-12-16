@@ -3,6 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useSession } from 'next-auth/react'
+import { canUseModule } from '@/lib/modules'
 import { Bell, Check, Clock, PictureInPicture2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { ReminderDialog } from '@/components/reminders/reminder-dialog'
@@ -61,7 +62,7 @@ function createTicker(onTick: () => void): () => void {
 export function RemindersProvider({ children }: { children: React.ReactNode }) {
   const { data: session } = useSession()
   const u = session?.user as any
-  const uid: string | null = u?.id ?? u?.email ?? null
+  const uid: string | null = canUseModule(u, 'LEMBRETES') ? u.id : null
 
   const [reminders, setReminders] = useState<Reminder[]>([])
   const [settings, setSettings] = useState<ReminderSettings>({ muted: false, sound: DEFAULT_SOUND })
@@ -145,6 +146,7 @@ export function RemindersProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
       if (e.ctrlKey && e.shiftKey && (e.key === '9' || e.key === '(' || e.code === 'Digit9')) {
+        if (!uidRef.current) return
         e.preventDefault()
         setNewOpen(true)
       }

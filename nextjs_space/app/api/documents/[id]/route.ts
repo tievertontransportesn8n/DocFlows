@@ -3,6 +3,8 @@ export const dynamic = 'force-dynamic'
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/db'
 import { auth } from '@/auth'
+import { canEditDocument, canViewDocument } from '@/lib/permissions'
+import { canUseModule, docModule } from '@/lib/modules'
 
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
@@ -13,7 +15,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
     where: { id: Number(id) },
     include: { author: { select: { name: true } }, sector: true, coordination: true },
   })
-  if (!doc) return NextResponse.json({ error: 'Não encontrado' }, { status: 404 })
+  if (!doc || !canViewDocument(session.user as any, doc)) return NextResponse.json({ error: 'Não encontrado' }, { status: 404 })
   return NextResponse.json(doc)
 }
 
@@ -27,12 +29,15 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
   if (!doc) return NextResponse.json({ error: 'Não encontrado' }, { status: 404 })
 
   // Permission check
-  if (user.role !== 'ADMIN' && !user.canEditDocs && String(doc.authorId) !== user.id) {
+  if (!canEditDocument(user, doc)) {
     return NextResponse.json({ error: 'Sem permissão' }, { status: 403 })
   }
 
   const body = await req.json()
   const { title, summary, content, category, visibility, sectorId, coordinationId, status: docStatus, changeMessage } = body
+  if (category && !canUseModule(user, docModule(String(category)))) {
+    return NextResponse.json({ error: 'Sem permissão nesta categoria' }, { status: 403 })
+  }
 
   const newVersion = doc.currentVersion + 1
   const updated = await prisma.document.update({

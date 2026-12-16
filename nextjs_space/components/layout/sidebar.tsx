@@ -6,6 +6,7 @@ import { usePathname } from 'next/navigation'
 import Link from 'next/link'
 import Image from 'next/image'
 import { cn } from '@/lib/utils'
+import { canUseModule, docModule } from '@/lib/modules'
 import { CATEGORIES } from '@/lib/constants'
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet'
@@ -34,9 +35,11 @@ export function Sidebar({ children }: { children: React.ReactNode }) {
   const [collapsed, setCollapsed] = useState(false)
   const [toolsOpen, setToolsOpen] = useState(true)
   const tools = [
-    { href: '/lembretes', icon: Bell, label: 'Lembretes', badge: activeReminders },
-    { href: '/kanban', icon: KanbanSquare, label: 'Kanban', badge: 0 },
-  ]
+    { href: '/lembretes', icon: Bell, label: 'Lembretes', badge: activeReminders, module: 'LEMBRETES' },
+    { href: '/kanban', icon: KanbanSquare, label: 'Kanban', badge: 0, module: 'KANBAN' },
+  ].filter((t) => canUseModule(user, t.module))
+  const showOrgChart = canUseModule(user, 'ORGANOGRAMA')
+  const categories = CATEGORIES.filter((c) => canUseModule(user, docModule(c.value)))
   const onTool = tools.some((t) => pathname?.startsWith(t.href))
   const [mobileOpen, setMobileOpen] = useState(false)
   const [cmdOpen, setCmdOpen] = useState(false)
@@ -118,7 +121,7 @@ export function Sidebar({ children }: { children: React.ReactNode }) {
       <ScrollArea className="flex-1 px-3">
 
         {/* Empresa */}
-        <div className={cn('mb-1', collapsed && 'px-0')}>
+        {showOrgChart && <div className={cn('mb-1', collapsed && 'px-0')}>
           {!collapsed && <p className="px-2 mb-2 text-[11px] uppercase tracking-wider font-semibold" style={{ color: 'hsl(var(--sidebar-fg) / 0.5)' }}>Empresa</p>}
           <nav className="space-y-0.5">
             {[
@@ -161,10 +164,10 @@ export function Sidebar({ children }: { children: React.ReactNode }) {
               )
             })}
           </nav>
-        </div>
+        </div>}
 
         {/* Ferramentas do Usuário */}
-        <div className="mb-1">
+        {tools.length > 0 && <div className="mb-1">
           {collapsed ? (
             <nav className="space-y-0.5">
               {tools.map((item) => {
@@ -233,13 +236,13 @@ export function Sidebar({ children }: { children: React.ReactNode }) {
               )}
             </>
           )}
-        </div>
+        </div>}
 
         {/* Categories */}
-        <div className={cn('mb-1', collapsed && 'px-0')}>
+        {categories.length > 0 && <div className={cn('mb-1', collapsed && 'px-0')}>
           {!collapsed && <p className="px-2 mb-2 text-[11px] uppercase tracking-wider font-semibold" style={{ color: 'hsl(var(--sidebar-fg) / 0.5)' }}>Documentação</p>}
           <nav className="space-y-0.5">
-            {CATEGORIES.map((cat) => {
+            {categories.map((cat) => {
               const Icon = cat.icon
               const href = `/docs/${cat.slug}`
               const active = pathname?.startsWith(href)
@@ -279,7 +282,7 @@ export function Sidebar({ children }: { children: React.ReactNode }) {
               )
             })}
           </nav>
-        </div>
+        </div>}
 
         {/* Admin section */}
         {isAdmin && (

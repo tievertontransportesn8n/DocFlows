@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { useSession } from 'next-auth/react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -12,9 +13,12 @@ import { MarkdownRenderer } from '@/components/editor/markdown-renderer'
 import { CATEGORIES, VISIBILITY_LABELS } from '@/lib/constants'
 import { Save, Eye, FileText } from 'lucide-react'
 import { toast } from 'sonner'
+import { canUseModule, docModule } from '@/lib/modules'
 
 export function NewDocumentEditor({ sectors, coordinations }: { sectors: any[]; coordinations: any[] }) {
   const router = useRouter()
+  const { data: session } = useSession()
+  const allowedCategories = CATEGORIES.filter((c) => canUseModule(session?.user as any, docModule(c.value)))
   const searchParams = useSearchParams()
   const [title, setTitle] = useState('')
   const [summary, setSummary] = useState('')
@@ -59,7 +63,7 @@ export function NewDocumentEditor({ sectors, coordinations }: { sectors: any[]; 
             <Label>Categoria</Label>
             <Select value={category} onValueChange={setCategory}>
               <SelectTrigger><SelectValue /></SelectTrigger>
-              <SelectContent>{CATEGORIES.map(c => <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>)}</SelectContent>
+              <SelectContent>{allowedCategories.map(c => <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>)}</SelectContent>
             </Select>
           </div>
           <div>

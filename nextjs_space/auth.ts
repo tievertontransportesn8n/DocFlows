@@ -1,33 +1,51 @@
 import NextAuth from 'next-auth'
 import CredentialsProvider from 'next-auth/providers/credentials'
 import { prisma } from '@/lib/db'
+import { randomUUID } from 'crypto'
 import bcrypt from 'bcryptjs'
 import { authenticateExternal, type ExternalIdentity } from '@/lib/external-auth'
 
 const userInclude = { role: true, sector: true, coordination: true } as const
 
+/** Dados de acesso levados para a sessão. */
+function accessClaims(user: any) {
+  return {
+    name: user.name,
+    role: user.role.name,
+    roleLabel: user.role.label,
+    roleId: user.roleId,
+    sectorId: user.sectorId,
+    coordinationId: user.coordinationId,
+    sectorName: user.sector?.name ?? null,
+    coordinationName: user.coordination?.name ?? null,
+    jobTitle: user.jobTitle,
+    blockedModules: user.blockedModules,
+    canViewAll: user.role.canViewAll,
+    canCreateDocs: user.role.canCreateDocs,
+    canEditDocs: user.role.canEditDocs,
+    canPublishDocs: user.role.canPublishDocs,
+    canManageUsers: user.role.canManageUsers,
+    canManageStructure: user.role.canManageStructure,
+  }
+}
+
 /**
  * Espelha no DocFlows um usuário validado na tabela do banco externo, para que
  * sessão, RBAC e filtro de setor continuem funcionando normalmente.
+ * A senha externa nunca é copiada; quem foi desativado no DocFlows continua bloqueado.
  */
 async function syncExternalUser(identity: ExternalIdentity, login: string) {
-  const username = (identity.username ?? login).toLowerCase().slice(0, 60)
-  const email = (identity.email ?? `${username}@externo.local`).toLowerCase().slice(0, 255)
+  const username = (identity.username ?? login).trim().toLowerCase().slice(0, 60)
   const roleName = (identity.role ?? '').toUpperCase() === 'ADMIN' ? 'ADMIN' : 'LEITOR'
 
   const role = await prisma.role.findUnique({ where: { name: roleName } })
   if (!role) return null
 
-  const existing =
-    (await prisma.user.findUnique({ where: { username }, include: userInclude })) ??
-    (await prisma.user.findUnique({ where: { email }, include: userInclude }))
+  const existing = await prisma.user.findUnique({ where: { username }, include: userInclude })
 
   if (existing) {
-    return prisma.user.update({
-      where: { id: existing.id },
-      data: { name: identity.name ?? existing.name, passwordHash: identity.passwordHash, isActive: true },
-      include: userInclude,
-    })
+    // Cadastro já carregado: o que foi editado no DocFlows prevalece sobre a origem.
+    return existing.isActive ? existing : null
   }
 
   try {
@@ -35,8 +53,7 @@ async function syncExternalUser(identity: ExternalIdentity, login: string) {
       data: {
         name: identity.name ?? username,
         username,
-        email,
-        passwordHash: identity.passwordHash,
+        passwordHash: await bcrypt.hash(randomUUID(), 10),
         roleId: role.id,
         isActive: true,
       },
@@ -79,23 +96,18 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
       },
       async authorize(credentials) {
         const creds = credentials as Record<string, unknown> | undefined
-        const rawLogin = (creds?.username ?? creds?.email) as string | undefined
+        const rawLogin = creds?.username as string | undefined
         const password = creds?.password as string | undefined
         if (!rawLogin || !password) return null
 
         const login = rawLogin.trim()
         if (!login) return null
 
-        // Aceita usuário (preferencial) ou e-mail como identificador de login.
-        let user: any =
-          (await prisma.user.findUnique({
-            where: { username: login.toLowerCase() },
-            include: userInclude,
-          })) ??
-          (await prisma.user.findUnique({
-            where: { email: login.toLowerCase() },
-            include: userInclude,
-          }))
+        // O usuário é o único identificador de login.
+        let user: any = await prisma.user.findUnique({
+          where: { username: login.toLowerCase() },
+          include: userInclude,
+        })
 
         let isValid = user && user.isActive ? await bcrypt.compare(password, user.passwordHash) : false
 
@@ -112,66 +124,27 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
 
         await prisma.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } })
 
-        return {
-          id: String(user.id),
-          name: user.name,
-          email: user.email,
-          role: user.role.name,
-          roleLabel: user.role.label,
-          roleId: user.roleId,
-          sectorId: user.sectorId,
-          coordinationId: user.coordinationId,
-          sectorName: user.sector?.name ?? null,
-          coordinationName: user.coordination?.name ?? null,
-          jobTitle: user.jobTitle,
-          canViewAll: user.role.canViewAll,
-          canCreateDocs: user.role.canCreateDocs,
-          canEditDocs: user.role.canEditDocs,
-          canPublishDocs: user.role.canPublishDocs,
-          canManageUsers: user.role.canManageUsers,
-          canManageStructure: user.role.canManageStructure,
-        }
+        return { id: String(user.id), ...accessClaims(user) }
       },
     }),
   ],
   callbacks: {
     async jwt({ token, user }: any) {
-      if (user) {
-        token.id = user.id
-        token.role = user.role
-        token.roleLabel = user.roleLabel
-        token.roleId = user.roleId
-        token.sectorId = user.sectorId
-        token.coordinationId = user.coordinationId
-        token.sectorName = user.sectorName
-        token.coordinationName = user.coordinationName
-        token.jobTitle = user.jobTitle
-        token.canViewAll = user.canViewAll
-        token.canCreateDocs = user.canCreateDocs
-        token.canEditDocs = user.canEditDocs
-        token.canPublishDocs = user.canPublishDocs
-        token.canManageUsers = user.canManageUsers
-        token.canManageStructure = user.canManageStructure
-      }
-      return token
+      if (user) token.id = user.id
+      // Relê o cadastro a cada uso: mudanças de perfil, setor, módulos ou
+      // inativação valem na hora, sem esperar um novo login.
+      const id = Number(token.id)
+      if (!Number.isSafeInteger(id)) return null
+      const current = await prisma.user.findUnique({ where: { id }, include: userInclude })
+      if (!current?.isActive) return null
+      return { ...token, ...accessClaims(current) }
     },
     async session({ session, token }: any) {
       if (session?.user) {
-        session.user.id = token.id
-        session.user.role = token.role
-        session.user.roleLabel = token.roleLabel
-        session.user.roleId = token.roleId
-        session.user.sectorId = token.sectorId
-        session.user.coordinationId = token.coordinationId
-        session.user.sectorName = token.sectorName
-        session.user.coordinationName = token.coordinationName
-        session.user.jobTitle = token.jobTitle
-        session.user.canViewAll = token.canViewAll
-        session.user.canCreateDocs = token.canCreateDocs
-        session.user.canEditDocs = token.canEditDocs
-        session.user.canPublishDocs = token.canPublishDocs
-        session.user.canManageUsers = token.canManageUsers
-        session.user.canManageStructure = token.canManageStructure
+        const { name, role, roleLabel, roleId, sectorId, coordinationId, sectorName, coordinationName, jobTitle, blockedModules,
+          canViewAll, canCreateDocs, canEditDocs, canPublishDocs, canManageUsers, canManageStructure } = token
+        Object.assign(session.user, { id: token.id, name, role, roleLabel, roleId, sectorId, coordinationId, sectorName, coordinationName, jobTitle, blockedModules,
+          canViewAll, canCreateDocs, canEditDocs, canPublishDocs, canManageUsers, canManageStructure })
       }
       return session
     },

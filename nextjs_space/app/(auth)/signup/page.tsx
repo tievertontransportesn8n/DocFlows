@@ -7,12 +7,12 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
-import { User, Mail, Lock, UserPlus } from 'lucide-react'
+import { User, AtSign, Lock, UserPlus } from 'lucide-react'
 import Link from 'next/link'
 
 export default function SignupPage() {
   const [name, setName] = useState('')
-  const [email, setEmail] = useState('')
+  const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
@@ -26,11 +26,11 @@ export default function SignupPage() {
       const res = await fetch('/api/signup', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name, email, password }),
+        body: JSON.stringify({ name, username, password }),
       })
       const data = await res.json()
       if (!res.ok) { setError(data?.error ?? 'Erro ao criar conta.'); return }
-      const loginRes = await signIn('credentials', { username: email, password, redirect: false })
+      const loginRes = await signIn('credentials', { username, password, redirect: false })
       if (loginRes?.error) { router.push('/login') } else { router.replace('/') }
     } catch { setError('Erro ao conectar.') } finally { setLoading(false) }
   }
@@ -50,8 +50,8 @@ export default function SignupPage() {
             <div className="relative"><User className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" /><Input id="name" placeholder="Seu nome" value={name} onChange={(e: any) => setName(e.target.value)} className="pl-10" required /></div>
           </div>
           <div className="space-y-2">
-            <Label htmlFor="email">E-mail</Label>
-            <div className="relative"><Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" /><Input id="email" type="email" placeholder="seu@email.com" value={email} onChange={(e: any) => setEmail(e.target.value)} className="pl-10" required /></div>
+            <Label htmlFor="username">Usuário</Label>
+            <div className="relative"><AtSign className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" /><Input id="username" placeholder="seu.usuario" autoComplete="username" autoCapitalize="none" spellCheck={false} value={username} onChange={(e: any) => setUsername(e.target.value)} className="pl-10" required minLength={3} maxLength={60} /></div>
           </div>
           <div className="space-y-2">
             <Label htmlFor="password">Senha</Label>

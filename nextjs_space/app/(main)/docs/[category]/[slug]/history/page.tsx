@@ -1,4 +1,5 @@
 import { auth } from '@/auth'
+import { canViewDocument } from '@/lib/permissions'
 import { prisma } from '@/lib/db'
 import { redirect, notFound } from 'next/navigation'
 import { getCategoryBySlug } from '@/lib/constants'
@@ -16,7 +17,7 @@ export default async function HistoryPage({ params }: { params: Promise<{ catego
   if (!catInfo) notFound()
 
   const doc = await prisma.document.findUnique({ where: { slug } })
-  if (!doc) notFound()
+  if (!doc || !canViewDocument(user, doc)) notFound()
 
   const canRestore = user.role === 'ADMIN' || String(doc.authorId) === user.id
 

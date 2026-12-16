@@ -18,7 +18,6 @@ type OrgUser = {
   id: number
   name: string
   username: string | null
-  email: string
   jobTitle: string | null
   orgLevel: OrgLevel
   orgOrder: number
@@ -181,7 +180,7 @@ export function OrganogramaView() {
       if (onlyActive && !u.isActive) return false
       if (sectorFilter !== 'all' && String(u.sector?.id ?? 'none') !== sectorFilter) return false
       if (!term) return true
-      return [u.name, u.username, u.email, u.jobTitle, u.sector?.name, u.coordination?.name]
+      return [u.name, u.username, u.jobTitle, u.sector?.name, u.coordination?.name]
         .filter(Boolean)
         .some((v) => String(v).toLowerCase().includes(term))
     })

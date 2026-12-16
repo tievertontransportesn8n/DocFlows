@@ -101,7 +101,8 @@ model User {
   id              Int       @id @default(autoincrement())
   name            String    @db.VarChar(150)
   username        String?   @unique @db.VarChar(60)
-  email           String    @unique @db.VarChar(255)
+  /// Apenas informativo: nenhuma regra do sistema depende do e-mail.
+  email           String?   @db.VarChar(255)
   passwordHash    String    @map("password_hash")
   roleId          Int       @map("role_id")
   sectorId        Int?      @map("sector_id")
@@ -109,6 +110,8 @@ model User {
   jobTitle        String?   @db.VarChar(120) @map("job_title")
   orgLevel        OrgLevel  @default(COLABORADOR) @map("org_level")
   orgOrder        Int       @default(0) @map("org_order")
+  /// Módulos bloqueados para o usuário (ver lib/modules.ts). Vazio = todos liberados.
+  blockedModules  String[]  @default([]) @map("blocked_modules")
   isActive        Boolean   @default(true) @map("is_active")
   lastLoginAt     DateTime? @map("last_login_at")
   createdAt       DateTime  @default(now()) @map("created_at")

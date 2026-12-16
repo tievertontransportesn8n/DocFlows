@@ -3,6 +3,8 @@ export const dynamic = 'force-dynamic'
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/db'
 import { auth } from '@/auth'
+import { visibleDocsWhere } from '@/lib/permissions'
+import { canUseModule, docModule } from '@/lib/modules'
 
 export async function GET(req: NextRequest) {
   const session = await auth()
@@ -12,19 +14,10 @@ export async function GET(req: NextRequest) {
   const category = req.nextUrl.searchParams.get('category')
   const status = req.nextUrl.searchParams.get('status')
 
-  const where: any = {}
-  if (category) where.category = category
-  if (status) where.status = status
-
-  // Visibility filter for non-admins
-  if (user.role !== 'ADMIN') {
-    where.OR = [
-      { authorId: Number(user.id) },
-      { status: 'PUBLICADO', visibility: 'PUBLICA' },
-      ...(user.sectorId ? [{ status: 'PUBLICADO', visibility: 'SETOR', sectorId: user.sectorId }] : []),
-      ...(user.coordinationId ? [{ status: 'PUBLICADO', visibility: 'COORDENACAO', coordinationId: user.coordinationId }] : []),
-    ]
-  }
+  const filters: any = {}
+  if (category) filters.category = category
+  if (status) filters.status = status
+  const where = { AND: [visibleDocsWhere(user), filters] }
 
   const docs = await prisma.document.findMany({
     where,
@@ -43,6 +36,7 @@ export async function POST(req: NextRequest) {
   const body = await req.json()
   const { title, summary, content, category, visibility, sectorId, coordinationId, status: docStatus } = body
   if (!title || !category) return NextResponse.json({ error: 'Título e categoria obrigatórios' }, { status: 400 })
+  if (!canUseModule(user, docModule(String(category)))) return NextResponse.json({ error: 'Sem permissão nesta categoria' }, { status: 403 })
 
   const slug = title.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') + '-' + Date.now().toString(36)
 

@@ -1,4 +1,6 @@
 import { auth } from '@/auth'
+import { visibleDocsWhere } from '@/lib/permissions'
+import { canUseModule, docModule } from '@/lib/modules'
 import { prisma } from '@/lib/db'
 import { redirect } from 'next/navigation'
 import { getCategoryBySlug, CATEGORIES } from '@/lib/constants'
@@ -13,17 +15,9 @@ export default async function CategoryPage({ params }: { params: Promise<{ categ
   const user = session.user as any
 
   const catInfo = getCategoryBySlug(category)
-  if (!catInfo) redirect('/')
+  if (!catInfo || !canUseModule(user, docModule(catInfo.value))) redirect('/')
 
-  const where: any = { category: catInfo.value }
-  if (user.role !== 'ADMIN') {
-    where.OR = [
-      { authorId: Number(user.id) },
-      { status: 'PUBLICADO', visibility: 'PUBLICA' },
-      ...(user.sectorId ? [{ status: 'PUBLICADO', visibility: 'SETOR', sectorId: user.sectorId }] : []),
-      ...(user.coordinationId ? [{ status: 'PUBLICADO', visibility: 'COORDENACAO', coordinationId: user.coordinationId }] : []),
-    ]
-  }
+  const where = { AND: [visibleDocsWhere(user), { category: catInfo.value as any }] }
 
   const docs = await prisma.document.findMany({
     where,

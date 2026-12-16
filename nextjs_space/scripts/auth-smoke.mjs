@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 // Pre-provided auth smoke test: providers -> CSRF -> signup -> credentials login -> session.
-// Usage: node scripts/auth-smoke.mjs [email] [password]   (defaults create a throwaway account)
+// Usage: node scripts/auth-smoke.mjs [usuario] [password]   (defaults create a throwaway account)
 // Exits 0 with "AUTH SMOKE: PASS" or 1 with the first failing step.
 const BASE = process.env.AUTH_SMOKE_BASE || `http://localhost:${process.env.PORT || 3000}`;
-const email = process.argv[2] || `smoke_${Date.now()}@example.com`;
+const username = process.argv[2] || `smoke_${Date.now()}`;
 const password = process.argv[3] || `Smoke!${Date.now()}`;
 const jar = {};
 const cookies = () => Object.entries(jar).map(([k, v]) => `${k}=${v}`).join('; ');
@@ -29,7 +29,7 @@ await step('csrf token', async () => {
 await step('signup', async () => {
   const r = await fetch(BASE + '/api/signup', {
     method: 'POST', headers: { 'content-type': 'application/json', cookie: cookies() },
-    body: JSON.stringify({ email, password, name: 'Smoke Test' }),
+    body: JSON.stringify({ username, password, name: 'Smoke Test' }),
   });
   if (!r.ok && r.status !== 409) throw new Error(`HTTP ${r.status}: ${(await r.text()).slice(0, 200)}`);
 });
@@ -37,7 +37,7 @@ await step('credentials login', async () => {
   const r = await fetch(BASE + '/api/auth/callback/credentials', {
     method: 'POST', redirect: 'manual',
     headers: { 'content-type': 'application/x-www-form-urlencoded', cookie: cookies() },
-    body: new URLSearchParams({ csrfToken, username: email, password }),
+    body: new URLSearchParams({ csrfToken, username, password }),
   });
   save(r);
   if (r.status >= 400) throw new Error(`HTTP ${r.status}`);

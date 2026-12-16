@@ -35,35 +35,27 @@ async function main() {
   const coordCont = await prisma.coordination.upsert({ where: { sectorId_name: { sectorId: sectorFin.id, name: 'Contabilidade' } }, update: {}, create: { name: 'Contabilidade', slug: 'contabilidade', sectorId: sectorFin.id, description: 'Escrituração contábil' } })
 
   // 4. Users
-  const hash = await bcrypt.hash('8WybAeNWG#', 10)
   const hashDemo = await bcrypt.hash('admin123', 10)
   const hashEditor = await bcrypt.hash('editor123', 10)
   const hashLeitor = await bcrypt.hash('leitor123', 10)
 
-  // Hidden test account
-  await prisma.user.upsert({
-    where: { email: 'abacus-1a49fa31@example.com' },
-    update: {},
-    create: { name: 'Test Account', email: 'abacus-1a49fa31@example.com', passwordHash: hash, roleId: adminRole.id, sectorId: sectorTI.id, coordinationId: coordDev.id, jobTitle: 'Test Admin', isActive: true },
-  })
-
   // Demo admin
   const adminUser = await prisma.user.upsert({
-    where: { email: 'admin@docflows.local' },
-    update: { username: 'admin' },
-    create: { name: 'Carlos Administrador', username: 'admin', email: 'admin@docflows.local', passwordHash: hashDemo, roleId: adminRole.id, sectorId: sectorTI.id, coordinationId: coordDev.id, jobTitle: 'Gerente de TI', isActive: true },
+    where: { username: 'admin' },
+    update: {},
+    create: { name: 'Carlos Administrador', username: 'admin', passwordHash: hashDemo, roleId: adminRole.id, sectorId: sectorTI.id, coordinationId: coordDev.id, jobTitle: 'Gerente de TI', isActive: true },
   })
 
   const editorUser = await prisma.user.upsert({
-    where: { email: 'editor@docflows.local' },
-    update: { username: 'editor' },
-    create: { name: 'Ana Editora', username: 'editor', email: 'editor@docflows.local', passwordHash: hashEditor, roleId: editorRole.id, sectorId: sectorLog.id, coordinationId: coordOps.id, jobTitle: 'Coordenadora de Operações', isActive: true },
+    where: { username: 'editor' },
+    update: {},
+    create: { name: 'Ana Editora', username: 'editor', passwordHash: hashEditor, roleId: editorRole.id, sectorId: sectorLog.id, coordinationId: coordOps.id, jobTitle: 'Coordenadora de Operações', isActive: true },
   })
 
   const leitorUser = await prisma.user.upsert({
-    where: { email: 'leitor@docflows.local' },
-    update: { username: 'leitor' },
-    create: { name: 'Pedro Leitor', username: 'leitor', email: 'leitor@docflows.local', passwordHash: hashLeitor, roleId: leitorRole.id, sectorId: sectorFin.id, coordinationId: coordCP.id, jobTitle: 'Analista Financeiro', isActive: true },
+    where: { username: 'leitor' },
+    update: {},
+    create: { name: 'Pedro Leitor', username: 'leitor', passwordHash: hashLeitor, roleId: leitorRole.id, sectorId: sectorFin.id, coordinationId: coordCP.id, jobTitle: 'Analista Financeiro', isActive: true },
   })
 
   // 5. Documents

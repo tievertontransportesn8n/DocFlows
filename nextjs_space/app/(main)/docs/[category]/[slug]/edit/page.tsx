@@ -1,4 +1,5 @@
 import { auth } from '@/auth'
+import { canEditDocument } from '@/lib/permissions'
 import { prisma } from '@/lib/db'
 import { redirect, notFound } from 'next/navigation'
 import { getCategoryBySlug } from '@/lib/constants'
@@ -21,7 +22,7 @@ export default async function EditDocPage({ params }: { params: Promise<{ catego
   })
   if (!doc) notFound()
 
-  const canEdit = user.role === 'ADMIN' || (user.canEditDocs && (String(doc.authorId) === user.id || (user.sectorId && doc.sectorId === user.sectorId)))
+  const canEdit = canEditDocument(user, doc)
   if (!canEdit) redirect(`/docs/${category}/${slug}`)
 
   const sectors = await prisma.sector.findMany({ orderBy: { name: 'asc' } })

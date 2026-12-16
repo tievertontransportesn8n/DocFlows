@@ -5,7 +5,7 @@ import { prisma } from '@/lib/db'
 import { getCurrentUser, audit } from '@/lib/screen-access'
 import { assertReadOnlySql, loadDataSource } from '@/lib/external-db'
 import { queryUsers } from '@/lib/users-mapping'
-import { ensureUsersDirectory, syncFieldsFromColumns } from '@/lib/users-directory'
+import { ensureUsersDirectory, pruneStaleFields, syncFieldsFromColumns } from '@/lib/users-directory'
 
 export async function GET() {
   const user = await getCurrentUser()
@@ -56,6 +56,7 @@ export async function PUT(req: Request) {
     })
     await audit(user.id, 'UPDATE_USERS_DIRECTORY', 'screen', screen.id, { dataSourceId })
 
+    await pruneStaleFields(screen.id, result.columns)
     const fields = await syncFieldsFromColumns(screen.id, result.columns)
     return NextResponse.json({ ok: true, screen: { id: updated.id, dataSourceId, baseSql }, fields, columns: result.columns, rowCount: result.rowCount })
   } catch (e: any) {
