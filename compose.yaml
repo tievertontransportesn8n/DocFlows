@@ -1,0 +1,20 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: docflows
+      POSTGRES_USER: docflows
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-docflows}
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - docflows-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U docflows -d docflows"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+volumes:
+  docflows-postgres-data:

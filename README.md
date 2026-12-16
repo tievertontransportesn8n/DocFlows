@@ -347,6 +347,35 @@ As senhas padrão são de primeira instalação e devem ser trocadas com `ALTER 
 
 ## 15. Desenvolvimento
 
+### Windows com PostgreSQL no Docker Desktop
+
+O Compose usa PostgreSQL 17 e publica o banco somente em `127.0.0.1:5433`, conforme a porta Windows documentada acima. Na raiz do projeto:
+
+```powershell
+docker compose up -d postgres
+```
+
+Configure `nextjs_space\.env` (copie `.env.example` se ainda não existir), usando:
+
+```env
+DATABASE_URL="postgresql://docflows:docflows@127.0.0.1:5433/docflows?schema=public"
+```
+
+Defina também valores seguros para `AUTH_SECRET` e `DOCFLOWS_SECRET`. Depois, com Node.js 20.9+ e Yarn instalados:
+
+```powershell
+cd nextjs_space
+yarn install
+yarn setup
+yarn dev
+```
+
+A aplicação fica em `http://localhost:3000`. O volume `docflows-postgres-data` preserva os dados; para parar o banco sem removê-los, execute `docker compose stop postgres`.
+
+Para alterar a senha do banco, defina `POSTGRES_PASSWORD` no arquivo `.env` da raiz antes de criar o volume e use a mesma senha em `DATABASE_URL`.
+
+### Comandos de desenvolvimento
+
 ```bash
 cd nextjs_space
 yarn install

@@ -15,10 +15,11 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/comp
 import { UserMenu } from '@/components/layout/user-menu'
 import { CommandPalette } from '@/components/layout/command-palette'
 import { ThemeToggle } from '@/components/theme-toggle'
+import { useReminders } from '@/components/reminders/reminders-provider'
 import {
   PanelLeftClose, PanelLeftOpen, Search, Menu,
   Users, Building2, Database,
-  LayoutDashboard, Network
+  LayoutDashboard, Network, Bell
 } from 'lucide-react'
 
 type DocCounts = Record<string, number>
@@ -28,6 +29,7 @@ export function Sidebar({ children }: { children: React.ReactNode }) {
   const pathname = usePathname()
   const user = session?.user as any
   const isAdmin = user?.role === 'ADMIN'
+  const { activeCount: activeReminders } = useReminders()
 
   const [collapsed, setCollapsed] = useState(false)
   const [mobileOpen, setMobileOpen] = useState(false)
@@ -101,39 +103,46 @@ export function Sidebar({ children }: { children: React.ReactNode }) {
         <div className={cn('mb-1', collapsed && 'px-0')}>
           {!collapsed && <p className="px-2 mb-2 text-[11px] uppercase tracking-wider font-semibold" style={{ color: 'hsl(var(--sidebar-fg) / 0.5)' }}>Empresa</p>}
           <nav className="space-y-0.5">
-            {(() => {
-              const href = '/organograma'
-              const active = pathname?.startsWith(href)
+            {[
+              { href: '/organograma', icon: Network, label: 'Organograma', badge: 0 },
+              { href: '/lembretes', icon: Bell, label: 'Lembretes', badge: activeReminders },
+            ].map((item) => {
+              const active = pathname?.startsWith(item.href)
               return collapsed ? (
-                <TooltipProvider delayDuration={0}>
+                <TooltipProvider key={item.href} delayDuration={0}>
                   <Tooltip>
                     <TooltipTrigger asChild>
                       <Link
-                        href={href}
+                        href={item.href}
                         className={cn(
-                          'flex items-center justify-center rounded-md p-2 transition-colors',
+                          'relative flex items-center justify-center rounded-md p-2 transition-colors',
                           active ? 'bg-primary/20 text-white' : 'text-white/60 hover:text-white hover:bg-white/10'
                         )}
                       >
-                        <Network className="h-5 w-5" />
+                        <item.icon className="h-5 w-5" />
+                        {item.badge > 0 && <span className="absolute right-0.5 top-0.5 h-2 w-2 rounded-full bg-primary" />}
                       </Link>
                     </TooltipTrigger>
-                    <TooltipContent side="right">Organograma</TooltipContent>
+                    <TooltipContent side="right">{item.label}{item.badge > 0 ? ` (${item.badge})` : ''}</TooltipContent>
                   </Tooltip>
                 </TooltipProvider>
               ) : (
                 <Link
-                  href={href}
+                  key={item.href}
+                  href={item.href}
                   className={cn(
                     'flex items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors',
                     active ? 'bg-primary/20 text-white font-medium' : 'text-white/60 hover:text-white hover:bg-white/10'
                   )}
                 >
-                  <Network className="h-4 w-4 shrink-0" />
-                  <span className="flex-1 truncate">Organograma</span>
+                  <item.icon className="h-4 w-4 shrink-0" />
+                  <span className="flex-1 truncate">{item.label}</span>
+                  {item.badge > 0 && (
+                    <span className="rounded-full bg-primary px-2 py-0.5 text-[11px] font-semibold text-primary-foreground">{item.badge}</span>
+                  )}
                 </Link>
               )
-            })()}
+            })}
           </nav>
         </div>
 
