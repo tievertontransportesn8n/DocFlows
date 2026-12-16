@@ -4,6 +4,8 @@ import { prisma } from '@/lib/db'
 import { randomUUID } from 'crypto'
 import bcrypt from 'bcryptjs'
 import { authenticateExternal, type ExternalIdentity } from '@/lib/external-auth'
+import { audit } from '@/lib/audit'
+import { endSession, startSession } from '@/lib/user-sessions'
 
 const userInclude = { role: true, sector: true, coordination: true } as const
 
@@ -49,7 +51,7 @@ async function syncExternalUser(identity: ExternalIdentity, login: string) {
   }
 
   try {
-    return await prisma.user.create({
+    const created = await prisma.user.create({
       data: {
         name: identity.name ?? username,
         username,
@@ -59,6 +61,11 @@ async function syncExternalUser(identity: ExternalIdentity, login: string) {
       },
       include: userInclude,
     })
+    await audit(created.id, 'CREATE_USER', 'user', created.id, {
+      name: created.name,
+      details: 'Criado automaticamente no primeiro login pelo banco externo',
+    })
+    return created
   } catch {
     return null
   }
@@ -109,6 +116,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
           include: userInclude,
         })
 
+        const localUser = user
         let isValid = user && user.isActive ? await bcrypt.compare(password, user.passwordHash) : false
 
         // Fallback: usuários e senhas da tabela do banco externo (authSql da conexão).
@@ -120,17 +128,34 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
           }
         }
 
-        if (!user || !isValid) return null
+        if (!user || !isValid) {
+          const reason = !localUser ? 'Usuário não encontrado' : !localUser.isActive ? 'Usuário inativo' : 'Senha incorreta'
+          await audit(localUser?.id ?? null, 'LOGIN_FAILED', 'session', null, {
+            name: localUser ? undefined : login.slice(0, 60),
+            details: reason,
+          })
+          return null
+        }
 
         await prisma.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } })
+        const loginId = await startSession(user.id)
 
-        return { id: String(user.id), ...accessClaims(user) }
+        return { id: String(user.id), loginId, ...accessClaims(user) }
       },
     }),
   ],
+  events: {
+    async signOut(message: any) {
+      const userId = Number(message?.token?.id)
+      if (userId) await endSession(userId, message.token.loginId)
+    },
+  },
   callbacks: {
     async jwt({ token, user }: any) {
-      if (user) token.id = user.id
+      if (user) {
+        token.id = user.id
+        token.loginId = user.loginId
+      }
       // Relê o cadastro a cada uso: mudanças de perfil, setor, módulos ou
       // inativação valem na hora, sem esperar um novo login.
       const id = Number(token.id)
@@ -143,7 +168,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
       if (session?.user) {
         const { name, role, roleLabel, roleId, sectorId, coordinationId, sectorName, coordinationName, jobTitle, blockedModules,
           canViewAll, canCreateDocs, canEditDocs, canPublishDocs, canManageUsers, canManageStructure } = token
-        Object.assign(session.user, { id: token.id, name, role, roleLabel, roleId, sectorId, coordinationId, sectorName, coordinationName, jobTitle, blockedModules,
+        Object.assign(session.user, { id: token.id, loginId: token.loginId, name, role, roleLabel, roleId, sectorId, coordinationId, sectorName, coordinationName, jobTitle, blockedModules,
           canViewAll, canCreateDocs, canEditDocs, canPublishDocs, canManageUsers, canManageStructure })
       }
       return session

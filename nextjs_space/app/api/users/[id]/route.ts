@@ -5,6 +5,7 @@ import bcrypt from 'bcryptjs'
 import { prisma } from '@/lib/db'
 import { getCurrentUser, audit } from '@/lib/screen-access'
 import { assertNotSelfLockout, parseUserAccess, USERNAME_PATTERN } from '@/lib/user-access'
+import { userAuditInclude, userChanges } from '@/lib/user-audit'
 
 /** Edita um usuário do banco interno do DocFlows. */
 export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -16,7 +17,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
   const body = await req.json().catch(() => null)
   if (!body) return NextResponse.json({ error: 'Corpo inválido.' }, { status: 400 })
 
-  const existing = await prisma.user.findUnique({ where: { id }, select: { id: true, username: true } })
+  const existing = await prisma.user.findUnique({ where: { id }, include: userAuditInclude })
   if (!existing) return NextResponse.json({ error: 'Usuário não encontrado.' }, { status: 404 })
 
   try {
@@ -36,12 +37,14 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
     const updated = await prisma.user.update({
       where: { id },
       data: { ...data, username, ...(password ? { passwordHash: await bcrypt.hash(password, 10) } : {}) },
-      select: { id: true, name: true, username: true },
+      include: userAuditInclude,
     })
     await audit(current.id, 'UPDATE_USER', 'user', id, {
-      roleId: data.roleId, sectorId: data.sectorId, isActive: data.isActive, blockedModules: data.blockedModules, passwordChanged: !!password,
+      name: updated.name,
+      details: password ? 'Senha alterada' : undefined,
+      changes: userChanges(existing, updated),
     })
-    return NextResponse.json(updated)
+    return NextResponse.json({ id: updated.id, name: updated.name, username: updated.username })
   } catch (e: any) {
     return NextResponse.json({ error: e?.message || 'Não foi possível salvar.' }, { status: 400 })
   }

@@ -11,6 +11,7 @@ import {
   DEFAULT_SOUND, Reminder, ReminderSettings, SoundId, fireTime, formatWhen, loadReminders, loadSettings, makeReminder,
   newJitter, playChime, saveReminders, saveSettings, unlockAudio,
 } from '@/lib/reminders'
+import { track } from '@/lib/track'
 
 type Ctx = {
   reminders: Reminder[]
@@ -58,6 +59,9 @@ function createTicker(onTick: () => void): () => void {
     if (fallback) clearInterval(fallback)
   }
 }
+
+// Só o horário vai para o log: o texto do lembrete é pessoal e fica no navegador.
+const trackReminder = (action: string, dueAt?: number) => track(action, undefined, dueAt ? `Horário: ${formatWhen(dueAt)}` : undefined)
 
 export function RemindersProvider({ children }: { children: React.ReactNode }) {
   const { data: session } = useSession()
@@ -157,7 +161,10 @@ export function RemindersProvider({ children }: { children: React.ReactNode }) {
 
   const add = useCallback((message: string, dueAt: number, about?: string) => {
     commit((p) => [...p, makeReminder(message, dueAt, about)])
+    trackReminder('REMINDER_CREATE', dueAt)
   }, [commit])
+
+  const dueAtOf = (id: string) => (uidRef.current ? loadReminders(uidRef.current).find((r) => r.id === id)?.dueAt : undefined)
 
   const update: Ctx['update'] = useCallback((id, patch) => {
     commit((p) => p.map((r) => {
@@ -165,18 +172,25 @@ export function RemindersProvider({ children }: { children: React.ReactNode }) {
       const timeChanged = patch.dueAt !== undefined && patch.dueAt !== r.dueAt
       return { ...r, ...patch, ...(timeChanged ? { fired: false, jitterMs: newJitter(), status: 'ACTIVE' as const, doneAt: undefined } : {}) }
     }))
+    trackReminder('REMINDER_UPDATE', patch.dueAt ?? dueAtOf(id))
   }, [commit])
 
-  const remove = useCallback((id: string) => commit((p) => p.filter((r) => r.id !== id)), [commit])
+  const remove = useCallback((id: string) => {
+    const dueAt = dueAtOf(id)
+    commit((p) => p.filter((r) => r.id !== id))
+    trackReminder('REMINDER_DELETE', dueAt)
+  }, [commit])
 
   const complete = useCallback((id: string) => {
     commit((p) => p.map((r) => (r.id === id ? { ...r, status: 'DONE' as const, doneAt: Date.now() } : r)))
+    trackReminder('REMINDER_COMPLETE', dueAtOf(id))
   }, [commit])
 
   const snooze = useCallback((id: string, minutes: number) => {
     commit((p) => p.map((r) => (r.id === id
       ? { ...r, dueAt: Date.now() + minutes * 60_000, jitterMs: newJitter(), fired: false, status: 'ACTIVE' as const }
       : r)))
+    trackReminder('REMINDER_SNOOZE', dueAtOf(id))
   }, [commit])
 
   const setMuted = useCallback((muted: boolean) => {

@@ -6,6 +6,7 @@ import bcrypt from 'bcryptjs'
 import { prisma } from '@/lib/db'
 import { getCurrentUser, audit } from '@/lib/screen-access'
 import { assertNotSelfLockout, parseUserAccess } from '@/lib/user-access'
+import { userAuditInclude, userChanges, userSummary } from '@/lib/user-audit'
 
 /**
  * Carrega/edita no DocFlows um usuário vindo do banco externo (chave: username).
@@ -28,20 +29,21 @@ export async function PUT(req: Request) {
 
   try {
     const data = await parseUserAccess(body)
-    const existing = await prisma.user.findUnique({ where: { username }, select: { id: true } })
+    const existing = await prisma.user.findUnique({ where: { username }, include: userAuditInclude })
     if (existing) await assertNotSelfLockout(current.id, existing.id, data)
 
     const saved = existing
-      ? await prisma.user.update({ where: { id: existing.id }, data, select: { id: true, username: true } })
+      ? await prisma.user.update({ where: { id: existing.id }, data, include: userAuditInclude })
       : await prisma.user.create({
           // Senha local aleatória: o acesso continua sendo validado no banco de origem.
           data: { ...data, username, passwordHash: await bcrypt.hash(randomUUID(), 10) },
-          select: { id: true, username: true },
+          include: userAuditInclude,
         })
     await audit(current.id, existing ? 'UPDATE_USER_PERMISSION' : 'CREATE_USER_PERMISSION', 'user', saved.id, {
-      roleId: data.roleId, sectorId: data.sectorId, isActive: data.isActive, blockedModules: data.blockedModules,
+      name: saved.name,
+      ...(existing ? { changes: userChanges(existing, saved) } : { details: userSummary(saved) }),
     })
-    return NextResponse.json({ ok: true, user: saved })
+    return NextResponse.json({ ok: true, user: { id: saved.id, username: saved.username } })
   } catch (e: any) {
     return NextResponse.json({ error: e?.message || 'Não foi possível salvar.' }, { status: 400 })
   }

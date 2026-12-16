@@ -3,9 +3,10 @@ export const dynamic = 'force-dynamic'
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/db'
 import { getCurrentUser, audit } from '@/lib/screen-access'
+import { listChanges } from '@/lib/audit'
+import { ORG_LEVEL_LABEL, isOrgLevel, type OrgLevel } from '@/lib/org-chart'
 import { getSessionUser } from '@/lib/permissions'
 import { canUseModule } from '@/lib/modules'
-import { isOrgLevel, type OrgLevel } from '@/lib/org-chart'
 
 function optionalId(value: unknown): number | null {
   if (value === null || value === undefined || value === '' || value === 'none') return null
@@ -66,7 +67,7 @@ export async function PUT(req: Request) {
   const coordinationId = optionalId(body.coordinationId)
   const orgOrder = Number.isFinite(Number(body.orgOrder)) ? Number(body.orgOrder) : 0
 
-  const exists = await prisma.user.findUnique({ where: { id: userId }, select: { id: true } })
+  const exists = await prisma.user.findUnique({ where: { id: userId }, include: { sector: true, coordination: true } })
   if (!exists) return NextResponse.json({ error: 'Usuário não encontrado.' }, { status: 404 })
 
   const updated = await prisma.user.update({
@@ -89,6 +90,15 @@ export async function PUT(req: Request) {
     },
   })
 
-  await audit(current.id, 'UPDATE_ORG_CHART', 'user', updated.id, { orgLevel, sectorId, coordinationId })
+  await audit(current.id, 'UPDATE_ORG_CHART', 'user', updated.id, {
+    name: updated.name,
+    changes: listChanges([
+      ['Nível', ORG_LEVEL_LABEL[exists.orgLevel], ORG_LEVEL_LABEL[updated.orgLevel]],
+      ['Cargo', exists.jobTitle, updated.jobTitle],
+      ['Setor', exists.sector?.name, updated.sector?.name],
+      ['Coordenação', exists.coordination?.name, updated.coordination?.name],
+      ['Ordem', exists.orgOrder, updated.orgOrder],
+    ]),
+  })
   return NextResponse.json({ ok: true, user: updated })
 }

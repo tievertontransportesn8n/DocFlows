@@ -4,6 +4,7 @@ import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/db'
 import { decryptSecret, encryptSecret } from '@/lib/crypto'
 import { getCurrentUser, audit } from '@/lib/screen-access'
+import { listChanges } from '@/lib/audit'
 import { testConnection } from '@/lib/external-db'
 
 export async function PUT(req: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -29,6 +30,7 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
   if (body.authSql !== undefined) data.authSql = body.authSql ? String(body.authSql).slice(0, 4000) : null
   if (body.password) data.passwordEnc = encryptSecret(String(body.password))
 
+  const before = await prisma.dataSource.findUnique({ where: { id: dsId } })
   const saved = await prisma.dataSource.update({ where: { id: dsId }, data })
   const test = await testConnection({
     host: saved.host, port: saved.port, database: saved.database, username: saved.username,
@@ -40,7 +42,20 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
     select: { id: true, name: true, host: true, port: true, database: true, username: true, ssl: true, isActive: true, lastTestOk: true, lastTestMsg: true, authEnabled: true, authSql: true },
   })
 
-  await audit(user.id, 'UPDATE_DATASOURCE', 'data_source', dsId, { fields: Object.keys(data) })
+  await audit(user.id, 'UPDATE_DATASOURCE', 'data_source', dsId, {
+    name: updated.name,
+    changes: listChanges([
+      ['Nome', before?.name, updated.name],
+      ['Host', before?.host, updated.host],
+      ['Porta', before?.port, updated.port],
+      ['Database', before?.database, updated.database],
+      ['Usuário', before?.username, updated.username],
+      ['SSL', before?.ssl, updated.ssl],
+      ['Ativa', before?.isActive, updated.isActive],
+      ['Login externo', before?.authEnabled, updated.authEnabled],
+    ]),
+    details: [body.password && 'Senha alterada', before?.authSql !== updated.authSql && 'SQL de login alterado'].filter(Boolean).join('; ') || undefined,
+  })
   return NextResponse.json({ ...updated, test })
 }
 
@@ -52,7 +67,7 @@ export async function DELETE(_req: Request, { params }: { params: Promise<{ id: 
   const dsId = Number(id)
   if (!Number.isFinite(dsId)) return NextResponse.json({ error: 'ID inválido.' }, { status: 400 })
 
-  await prisma.dataSource.delete({ where: { id: dsId } })
-  await audit(user.id, 'DELETE_DATASOURCE', 'data_source', dsId)
+  const deleted = await prisma.dataSource.delete({ where: { id: dsId } })
+  await audit(user.id, 'DELETE_DATASOURCE', 'data_source', dsId, { name: deleted.name })
   return NextResponse.json({ ok: true })
 }

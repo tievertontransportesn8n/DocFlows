@@ -14,9 +14,11 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSepara
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { CardDialog } from '@/components/kanban/card-dialog'
 import {
-  Board, Bucket, Card, KanbanState, PRIORITY_LABEL, formatDue, isCardOverdue, loadKanban, moveCard,
+  Board, Bucket, Card, KanbanState, PRIORITY_LABEL, PROGRESS_LABEL, formatDue, isCardOverdue, loadKanban, moveCard,
   newBoard, newCard, saveKanban, uid,
 } from '@/lib/kanban'
+// Nomes de quadros, listas e tarefas são pessoais e não vão para o log.
+import { track } from '@/lib/track'
 
 type Drop = { bucketId: string; index: number } | null
 
@@ -57,6 +59,8 @@ export function KanbanView() {
 
   const board: Board | null = state.boards.find((b) => b.id === state.activeBoardId) ?? state.boards[0] ?? null
 
+  const findCard = (id: string) => board?.buckets.flatMap((b) => b.cards).find((c) => c.id === id)
+
   const updateBoard = useCallback((fn: (b: Board) => Board) => {
     commit((s) => {
       const id = s.activeBoardId && s.boards.some((b) => b.id === s.activeBoardId) ? s.activeBoardId : s.boards[0]?.id
@@ -75,8 +79,10 @@ export function KanbanView() {
     if (nameDialog.mode === 'new-board') {
       const nb = newBoard(name)
       commit((s) => ({ boards: [...s.boards, nb], activeBoardId: nb.id }))
+      track('KANBAN_CREATE_BOARD')
     } else {
       updateBoard((b) => ({ ...b, name }))
+      if (board && board.name !== name) track('KANBAN_RENAME_BOARD')
     }
     setNameDialog(null)
   }
@@ -87,6 +93,7 @@ export function KanbanView() {
       const boards = s.boards.filter((b) => b.id !== board.id)
       return { boards, activeBoardId: boards[0]?.id ?? null }
     })
+    track('KANBAN_DELETE_BOARD')
   }
 
   // ---------- listas (buckets) ----------
@@ -94,11 +101,17 @@ export function KanbanView() {
     const id = uid()
     updateBoard((b) => ({ ...b, buckets: [...b.buckets, { id, name: 'Nova lista', cards: [] }] }))
     setRenamingBucket(id)
+    track('KANBAN_CREATE_LIST')
   }
 
   function renameBucket(id: string, name: string) {
     const n = name.trim()
-    if (n) updateBucket(id, (b) => ({ ...b, name: n }))
+    // Enter e blur podem chamar em sequência: compara com o valor já salvo
+    const previous = user && loadKanban(user).boards.flatMap((b) => b.buckets).find((b) => b.id === id)?.name
+    if (n && n !== previous) {
+      updateBucket(id, (b) => ({ ...b, name: n }))
+      track('KANBAN_RENAME_LIST')
+    }
     setRenamingBucket(null)
   }
 
@@ -111,13 +124,16 @@ export function KanbanView() {
       ;[buckets[i], buckets[j]] = [buckets[j], buckets[i]]
       return { ...b, buckets }
     })
+    track('KANBAN_MOVE_LIST')
   }
 
   function deleteBucket(bk: Bucket) {
     const msg = bk.cards.length
       ? `Excluir a lista "${bk.name}" e suas ${bk.cards.length} tarefa(s)?`
       : `Excluir a lista "${bk.name}"?`
-    if (confirm(msg)) updateBoard((b) => ({ ...b, buckets: b.buckets.filter((x) => x.id !== bk.id) }))
+    if (!confirm(msg)) return
+    updateBoard((b) => ({ ...b, buckets: b.buckets.filter((x) => x.id !== bk.id) }))
+    track('KANBAN_DELETE_LIST', undefined, `${bk.cards.length} tarefa(s)`)
   }
 
   // ---------- tarefas ----------
@@ -126,6 +142,7 @@ export function KanbanView() {
       ...b,
       buckets: b.buckets.map((x) => (x.id === bucketId ? { ...x, cards: [...x.cards, newCard(title, x.name)] } : x)),
     }))
+    track('KANBAN_CREATE_CARD')
   }
 
   function saveCard(c: Card) {
@@ -133,10 +150,15 @@ export function KanbanView() {
       ...b,
       buckets: b.buckets.map((x) => ({ ...x, cards: x.cards.map((y) => (y.id === c.id ? c : y)) })),
     }))
+    const previous = findCard(c.id)
+    if (!previous || JSON.stringify(previous) === JSON.stringify(c)) return
+    const progress = previous.progress !== c.progress ? `${PROGRESS_LABEL[previous.progress]} → ${PROGRESS_LABEL[c.progress]}` : undefined
+    track('KANBAN_UPDATE_CARD', undefined, progress)
   }
 
   function deleteCard(id: string) {
     updateBoard((b) => ({ ...b, buckets: b.buckets.map((x) => ({ ...x, cards: x.cards.filter((y) => y.id !== id) })) }))
+    track('KANBAN_DELETE_CARD')
   }
 
   // ---------- arrastar e soltar ----------
@@ -160,6 +182,8 @@ export function KanbanView() {
     const from = board.buckets.find((b) => b.cards.some((c) => c.id === id))
     if (from && from.id === bucketId && from.cards.findIndex((c) => c.id === id) < index) index -= 1
     updateBoard((b) => moveCard(b, id, bucketId, index))
+    const to = board.buckets.find((b) => b.id === bucketId)
+    if (from && to && from.id !== to.id) track('KANBAN_MOVE_CARD')
   }
 
   const q = query.trim().toLowerCase()

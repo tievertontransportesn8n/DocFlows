@@ -3,6 +3,7 @@ export const dynamic = 'force-dynamic'
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/db'
 import bcrypt from 'bcryptjs'
+import { audit } from '@/lib/audit'
 
 export async function POST(req: Request) {
   try {
@@ -29,6 +30,7 @@ export async function POST(req: Request) {
     const user = await prisma.user.create({
       data: { name, username, passwordHash, roleId: leitorRole.id },
     })
+    await audit(user.id, 'SIGNUP', 'user', user.id, { name: user.name })
     return NextResponse.json({ ok: true, user: { id: user.id, name: user.name, username: user.username } }, { status: 201 })
   } catch (e: any) {
     console.error('Signup error:', e)

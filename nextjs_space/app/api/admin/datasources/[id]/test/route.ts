@@ -3,7 +3,7 @@ export const dynamic = 'force-dynamic'
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/db'
 import { decryptSecret } from '@/lib/crypto'
-import { getCurrentUser } from '@/lib/screen-access'
+import { getCurrentUser, audit } from '@/lib/screen-access'
 import { testConnection } from '@/lib/external-db'
 
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -35,5 +35,6 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     data: { lastTestedAt: new Date(), lastTestOk: result.ok, lastTestMsg: result.message.slice(0, 500) },
   })
 
+  await audit(user.id, 'TEST_DATASOURCE', 'data_source', dsId, { name: ds.name, details: result.ok ? 'Conexão bem-sucedida' : 'Falha na conexão' })
   return NextResponse.json(result)
 }

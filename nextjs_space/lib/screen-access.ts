@@ -1,5 +1,4 @@
 import { auth } from '@/auth'
-import { prisma } from '@/lib/db'
 
 export type CurrentUser = {
   id: number
@@ -43,25 +42,4 @@ export function canEditFields(user: CurrentUser | null): boolean {
   return !!user?.isAdmin
 }
 
-/** Registra uma ação de auditoria sem quebrar o fluxo em caso de falha. */
-export async function audit(
-  userId: number | null,
-  action: string,
-  entityType: string,
-  entityId: number | null,
-  metadata?: Record<string, unknown>
-) {
-  try {
-    await prisma.auditLog.create({
-      data: {
-        userId: userId ?? undefined,
-        action,
-        entityType,
-        entityId: entityId ?? undefined,
-        metadata: (metadata ?? undefined) as any,
-      },
-    })
-  } catch {
-    // auditoria nunca deve derrubar a requisição
-  }
-}
+export { audit } from '@/lib/audit'

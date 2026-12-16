@@ -53,8 +53,12 @@ export async function PUT(req: Request) {
     const updated = await prisma.screen.update({
       where: { id: screen.id },
       data: { dataSourceId, baseSql },
+      include: { dataSource: { select: { name: true } } },
     })
-    await audit(user.id, 'UPDATE_USERS_DIRECTORY', 'screen', screen.id, { dataSourceId })
+    await audit(user.id, 'UPDATE_USERS_DIRECTORY', 'screen', screen.id, {
+      name: updated.dataSource.name,
+      details: screen.baseSql !== baseSql ? 'Consulta SQL alterada' : undefined,
+    })
 
     await pruneStaleFields(screen.id, result.columns)
     const fields = await syncFieldsFromColumns(screen.id, result.columns)

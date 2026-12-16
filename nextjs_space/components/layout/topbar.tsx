@@ -28,6 +28,7 @@ export function Topbar({ title, docMeta }: { title?: string; docMeta?: { updated
       setores: 'Setores',
       coordenacoes: 'Coordenações',
       perfis: 'Perfis e Permissões',
+      logs: 'Logs do sistema',
     }
     if (segments[1] && adminLabels[segments[1]]) {
       crumbs.push({ label: adminLabels[segments[1]] })

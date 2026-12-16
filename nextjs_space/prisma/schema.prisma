@@ -122,6 +122,7 @@ model User {
   documents       Document[]
   documentVersions DocumentVersion[]
   auditLogs       AuditLog[]
+  sessions        UserSession[]
 
   @@index([roleId])
   @@index([sectorId])
@@ -202,6 +203,8 @@ model AuditLog {
   action     String   @db.VarChar(60)
   entityType String   @db.VarChar(50) @map("entity_type")
   entityId   Int?     @map("entity_id")
+  /// Tela onde a ação ocorreu (ver lib/audit-catalog.ts)
+  screen     String?  @db.VarChar(60)
   metadata   Json?
   ipAddress  String?  @map("ip_address")
   createdAt  DateTime @default(now()) @map("created_at")
@@ -209,7 +212,42 @@ model AuditLog {
 
   @@index([entityType, entityId, createdAt(sort: Desc)])
   @@index([userId, createdAt(sort: Desc)])
+  @@index([createdAt(sort: Desc)])
+  @@index([screen, createdAt(sort: Desc)])
   @@map("audit_logs")
+}
+
+/// Configurações dos logs (linha única, id 1).
+model LogSettings {
+  id                    Int      @id @default(1)
+  /// 0 = guardar para sempre
+  retentionDays         Int      @default(7) @map("retention_days")
+  sessionTimeoutMinutes Int      @default(15) @map("session_timeout_minutes")
+  recordKanban          Boolean  @default(true) @map("record_kanban")
+  recordReminders       Boolean  @default(true) @map("record_reminders")
+  updatedAt             DateTime @default(now()) @updatedAt @map("updated_at")
+
+  @@map("log_settings")
+}
+
+/// Período contínuo de uso do sistema, para medir o tempo de sessão.
+model UserSession {
+  id         Int       @id @default(autoincrement())
+  userId     Int       @map("user_id")
+  loginId    String    @map("login_id") @db.VarChar(64)
+  startedAt  DateTime  @default(now()) @map("started_at")
+  lastSeenAt DateTime  @default(now()) @map("last_seen_at")
+  endedAt    DateTime? @map("ended_at")
+  endReason  String?   @map("end_reason") @db.VarChar(20)
+  ipAddress  String?   @map("ip_address")
+  userAgent  String?   @map("user_agent") @db.VarChar(300)
+  user       User      @relation(fields: [userId], references: [id])
+
+  @@index([loginId, startedAt(sort: Desc)])
+  @@index([userId, startedAt(sort: Desc)])
+  @@index([startedAt(sort: Desc)])
+  @@index([endedAt, lastSeenAt])
+  @@map("user_sessions")
 }
 
 // ============================================================

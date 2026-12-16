@@ -3,6 +3,9 @@ export const dynamic = 'force-dynamic'
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/db'
 import { auth } from '@/auth'
+import { audit, listChanges } from '@/lib/audit'
+import { docScreen } from '@/lib/audit-catalog'
+import { STATUS_LABELS, VISIBILITY_LABELS, getCategoryByValue } from '@/lib/constants'
 import { canEditDocument, canViewDocument } from '@/lib/permissions'
 import { canUseModule, docModule } from '@/lib/modules'
 
@@ -67,6 +70,22 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
       changeMessage: changeMessage ?? null,
     },
   })
+
+  const statusChanged = updated.status !== doc.status
+  const action = statusChanged && updated.status === 'PUBLICADO' ? 'PUBLISH_DOCUMENT'
+    : statusChanged && updated.status === 'ARQUIVADO' ? 'ARCHIVE_DOCUMENT'
+    : 'UPDATE_DOCUMENT'
+  await audit(user.id, action, 'document', doc.id, {
+    name: updated.title,
+    details: [`Versão ${newVersion}`, updated.content !== doc.content && 'conteúdo alterado', changeMessage].filter(Boolean).join(' · '),
+    changes: listChanges([
+      ['Título', doc.title, updated.title],
+      ['Resumo', doc.summary, updated.summary],
+      ['Categoria', getCategoryByValue(doc.category)?.label, getCategoryByValue(updated.category)?.label],
+      ['Visibilidade', VISIBILITY_LABELS[doc.visibility], VISIBILITY_LABELS[updated.visibility]],
+      ['Situação', STATUS_LABELS[doc.status], STATUS_LABELS[updated.status]],
+    ]),
+  }, { screen: docScreen(updated.category) })
 
   return NextResponse.json(updated)
 }

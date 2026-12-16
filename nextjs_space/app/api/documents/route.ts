@@ -3,6 +3,9 @@ export const dynamic = 'force-dynamic'
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/db'
 import { auth } from '@/auth'
+import { audit } from '@/lib/audit'
+import { docScreen } from '@/lib/audit-catalog'
+import { STATUS_LABELS } from '@/lib/constants'
 import { visibleDocsWhere } from '@/lib/permissions'
 import { canUseModule, docModule } from '@/lib/modules'
 
@@ -69,5 +72,6 @@ export async function POST(req: NextRequest) {
     },
   })
 
+  await audit(user.id, 'CREATE_DOCUMENT', 'document', doc.id, { name: doc.title, details: `Situação: ${STATUS_LABELS[doc.status]}` }, { screen: docScreen(doc.category) })
   return NextResponse.json(doc, { status: 201 })
 }

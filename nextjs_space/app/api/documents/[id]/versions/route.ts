@@ -3,6 +3,8 @@ export const dynamic = 'force-dynamic'
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/db'
 import { auth } from '@/auth'
+import { audit } from '@/lib/audit'
+import { docScreen } from '@/lib/audit-catalog'
 import { canViewDocument } from '@/lib/permissions'
 
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -65,5 +67,6 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     },
   })
 
+  await audit(user.id, 'RESTORE_DOCUMENT', 'document', doc.id, { name: ver.title, details: `Versão ${restoreVersion} restaurada como versão ${newVersion}` }, { screen: docScreen(doc.category) })
   return NextResponse.json({ ok: true, version: newVersion })
 }

@@ -20,7 +20,7 @@ import { useReminders } from '@/components/reminders/reminders-provider'
 import {
   PanelLeftClose, PanelLeftOpen, Search, Menu,
   Users, Building2, Database,
-  LayoutDashboard, Network, Bell, Wrench, ChevronDown, KanbanSquare
+  LayoutDashboard, Network, Bell, Wrench, ChevronDown, KanbanSquare, History
 } from 'lucide-react'
 
 type DocCounts = Record<string, number>
@@ -295,6 +295,7 @@ export function Sidebar({ children }: { children: React.ReactNode }) {
                 { href: '/admin/integracao', icon: Database, label: 'Integração' },
                 { href: '/admin/usuarios', icon: Users, label: 'Usuários' },
                 { href: '/admin/setores', icon: Building2, label: 'Setores' },
+                { href: '/admin/logs', icon: History, label: 'Logs do sistema' },
               ].map((item) => {
                 const active = pathname === item.href
                 return collapsed ? (

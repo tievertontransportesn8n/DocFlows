@@ -5,6 +5,7 @@ import bcrypt from 'bcryptjs'
 import { prisma } from '@/lib/db'
 import { getCurrentUser, audit } from '@/lib/screen-access'
 import { parseUserAccess, USERNAME_PATTERN } from '@/lib/user-access'
+import { userSummary } from '@/lib/user-audit'
 
 const publicFields = {
   id: true, name: true, username: true, jobTitle: true, orgLevel: true, isActive: true,
@@ -38,7 +39,7 @@ export async function POST(req: NextRequest) {
       data: { ...data, username, passwordHash: await bcrypt.hash(password, 10) },
       select: publicFields,
     })
-    await audit(current.id, 'CREATE_USER', 'user', created.id, { username, roleId: data.roleId, orgLevel: data.orgLevel })
+    await audit(current.id, 'CREATE_USER', 'user', created.id, { name: created.name, details: userSummary(created) })
     return NextResponse.json(created, { status: 201 })
   } catch (e: any) {
     return NextResponse.json({ error: e?.message || 'Não foi possível criar o usuário.' }, { status: 400 })

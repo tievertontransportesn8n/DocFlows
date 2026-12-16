@@ -17,7 +17,7 @@ export async function POST(req: Request) {
     if (directory.fields.some(f => f.columnName === data.columnName)) return NextResponse.json({ error: 'Já existe um campo com esta chave.' }, { status: 409 })
     await queryUsers(await loadDataSource(directory.dataSourceId), directory.baseSql, [...directory.fields, data])
     const field = await prisma.fieldMapping.create({ data: { ...data, screenId: directory.id } })
-    await audit(user.id, 'CREATE_USER_FIELD', 'field_mapping', field.id)
+    await audit(user.id, 'CREATE_USER_FIELD', 'field_mapping', field.id, { name: field.label })
     return NextResponse.json(field)
   } catch (e: any) {
     console.error('CREATE_USER_FIELD', e)

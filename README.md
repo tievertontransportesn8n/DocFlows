@@ -223,6 +223,27 @@ Na edição, marque o que o usuário pode usar: Organograma, Lembretes, Kanban e
 
 ---
 
+## 8.1.3 Logs do sistema (Administração → Logs do sistema)
+
+Histórico de acessos e ações, visível somente para `ADMIN`.
+
+- **Atividades**: login, logout, tentativas recusadas e criações, alterações e exclusões em cada tela. Filtros por tela, período, usuário e tipo de ação.
+- **Sessões**: início, fim e tempo de sessão. O navegador envia um sinal por minuto; sem sinal pelo tempo configurado (padrão de 15 minutos), a sessão é encerrada no último sinal.
+- **Configurar**: prazo de guarda (padrão de 1 semana; os registros mais antigos são apagados automaticamente), tempo para encerrar a sessão e registro do Kanban e dos Lembretes.
+- **Exportar CSV**: baixa o resultado dos filtros atuais (até 50 mil registros).
+
+Senhas, nomes de quadros, listas e tarefas do Kanban e o texto dos lembretes nunca são gravados.
+
+Em um banco já existente, crie a estrutura com o script aditivo (não use `db push --accept-data-loss`). Na pasta `nextjs_space`:
+
+```bash
+yarn install
+yarn prisma db execute --file prisma/logs-sistema.sql --schema prisma/schema.prisma
+yarn prisma generate
+```
+
+---
+
 ## 8.2 Login usando a tabela de usuários do seu banco
 
 1. **Administração → Integração → editar a conexão**.
