@@ -19,7 +19,7 @@ import { useReminders } from '@/components/reminders/reminders-provider'
 import {
   PanelLeftClose, PanelLeftOpen, Search, Menu,
   Users, Building2, Database,
-  LayoutDashboard, Network, Bell
+  LayoutDashboard, Network, Bell, Wrench, ChevronDown, KanbanSquare
 } from 'lucide-react'
 
 type DocCounts = Record<string, number>
@@ -32,6 +32,12 @@ export function Sidebar({ children }: { children: React.ReactNode }) {
   const { activeCount: activeReminders } = useReminders()
 
   const [collapsed, setCollapsed] = useState(false)
+  const [toolsOpen, setToolsOpen] = useState(true)
+  const tools = [
+    { href: '/lembretes', icon: Bell, label: 'Lembretes', badge: activeReminders },
+    { href: '/kanban', icon: KanbanSquare, label: 'Kanban', badge: 0 },
+  ]
+  const onTool = tools.some((t) => pathname?.startsWith(t.href))
   const [mobileOpen, setMobileOpen] = useState(false)
   const [cmdOpen, setCmdOpen] = useState(false)
   const [counts, setCounts] = useState<DocCounts>({})
@@ -40,6 +46,18 @@ export function Sidebar({ children }: { children: React.ReactNode }) {
     const saved = localStorage?.getItem('sidebar-collapsed')
     if (saved === 'true') setCollapsed(true)
   }, [])
+
+  useEffect(() => {
+    if (localStorage?.getItem('sidebar-tools-open') === 'false') setToolsOpen(false)
+  }, [])
+
+  useEffect(() => {
+    localStorage?.setItem('sidebar-tools-open', String(toolsOpen))
+  }, [toolsOpen])
+
+  useEffect(() => {
+    if (onTool) setToolsOpen(true)
+  }, [onTool])
 
   useEffect(() => {
     localStorage?.setItem('sidebar-collapsed', String(collapsed))
@@ -105,7 +123,6 @@ export function Sidebar({ children }: { children: React.ReactNode }) {
           <nav className="space-y-0.5">
             {[
               { href: '/organograma', icon: Network, label: 'Organograma', badge: 0 },
-              { href: '/lembretes', icon: Bell, label: 'Lembretes', badge: activeReminders },
             ].map((item) => {
               const active = pathname?.startsWith(item.href)
               return collapsed ? (
@@ -144,6 +161,78 @@ export function Sidebar({ children }: { children: React.ReactNode }) {
               )
             })}
           </nav>
+        </div>
+
+        {/* Ferramentas do Usuário */}
+        <div className="mb-1">
+          {collapsed ? (
+            <nav className="space-y-0.5">
+              {tools.map((item) => {
+                const active = pathname?.startsWith(item.href)
+                return (
+                  <TooltipProvider key={item.href} delayDuration={0}>
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        <Link
+                          href={item.href}
+                          className={cn(
+                            'relative flex items-center justify-center rounded-md p-2 transition-colors',
+                            active ? 'bg-primary/20 text-white' : 'text-white/60 hover:text-white hover:bg-white/10'
+                          )}
+                        >
+                          <item.icon className="h-5 w-5" />
+                          {item.badge > 0 && <span className="absolute right-0.5 top-0.5 h-2 w-2 rounded-full bg-primary" />}
+                        </Link>
+                      </TooltipTrigger>
+                      <TooltipContent side="right">Ferramentas · {item.label}{item.badge > 0 ? ` (${item.badge})` : ''}</TooltipContent>
+                    </Tooltip>
+                  </TooltipProvider>
+                )
+              })}
+            </nav>
+          ) : (
+            <>
+              <button
+                type="button"
+                aria-expanded={toolsOpen}
+                onClick={() => setToolsOpen((v) => !v)}
+                className={cn(
+                  'flex w-full items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors',
+                  onTool ? 'text-white font-medium' : 'text-white/60 hover:text-white hover:bg-white/10'
+                )}
+              >
+                <Wrench className="h-4 w-4 shrink-0" />
+                <span className="flex-1 truncate text-left">Ferramentas do Usuário</span>
+                {!toolsOpen && activeReminders > 0 && (
+                  <span className="rounded-full bg-primary px-2 py-0.5 text-[11px] font-semibold text-primary-foreground">{activeReminders}</span>
+                )}
+                <ChevronDown className={cn('h-4 w-4 shrink-0 transition-transform', !toolsOpen && '-rotate-90')} />
+              </button>
+              {toolsOpen && (
+                <nav className="ml-5 mt-0.5 space-y-0.5 border-l border-white/10 pl-2">
+                  {tools.map((item) => {
+                    const active = pathname?.startsWith(item.href)
+                    return (
+                      <Link
+                        key={item.href}
+                        href={item.href}
+                        className={cn(
+                          'flex items-center gap-3 rounded-md px-3 py-1.5 text-sm transition-colors',
+                          active ? 'bg-primary/20 text-white font-medium' : 'text-white/60 hover:text-white hover:bg-white/10'
+                        )}
+                      >
+                        <item.icon className="h-4 w-4 shrink-0" />
+                        <span className="flex-1 truncate">{item.label}</span>
+                        {item.badge > 0 && (
+                          <span className="rounded-full bg-primary px-2 py-0.5 text-[11px] font-semibold text-primary-foreground">{item.badge}</span>
+                        )}
+                      </Link>
+                    )
+                  })}
+                </nav>
+              )}
+            </>
+          )}
         </div>
 
         {/* Categories */}
