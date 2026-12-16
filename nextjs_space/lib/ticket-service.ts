@@ -17,12 +17,9 @@ export async function getTicketUser(): Promise<TicketUser | null> {
 export const visibleTickets = (user: TicketUser): Prisma.TicketWhereInput =>
   user.isStaff ? {} : { requesterId: user.id }
 
-/** Início do registro de mudança de prioridade no histórico. */
-export const PRIORITY_EVENT = 'Prioridade: '
-
-/** Notas internas e mudanças de prioridade nunca saem para o colaborador. */
+/** Mensagens da conversa. Notas internas nunca saem para o colaborador; EVENT são registros antigos de situação, não exibidos. */
 export const visibleMessages = (user: TicketUser): Prisma.TicketMessageWhereInput =>
-  user.isStaff ? {} : { kind: { not: 'NOTE' }, NOT: { kind: 'EVENT', body: { startsWith: PRIORITY_EVENT } } }
+  ({ kind: { in: user.isStaff ? ['REPLY', 'NOTE'] : ['REPLY'] } })
 
 export const parseId = (raw: unknown): number | null => {
   const id = Number(raw)

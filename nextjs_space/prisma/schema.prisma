@@ -131,6 +131,7 @@ model User {
   legacyRequesters LegacyRequester[]
   noticesSent     Notice[]          @relation("NoticeAuthor")
   noticesReceived NoticeRecipient[]
+  ticketAlerts    TicketAlert[]
 
   @@index([roleId])
   @@index([sectorId])
@@ -464,6 +465,7 @@ model Ticket {
   legacyRequester LegacyRequester? @relation(fields: [legacyRequesterId], references: [id])
   messages        TicketMessage[]
   attachments     TicketAttachment[]
+  alerts          TicketAlert[]
 
   @@index([requesterId, lastActivityAt(sort: Desc)])
   @@index([status, lastActivityAt(sort: Desc)])
@@ -472,10 +474,26 @@ model Ticket {
   @@map("tickets")
 }
 
+/// Aviso de chamado no sininho (ver lib/ticket-alerts.ts).
+model TicketAlert {
+  id        Int       @id @default(autoincrement())
+  ticketId  Int       @map("ticket_id")
+  userId    Int       @map("user_id")
+  title     String    @db.VarChar(300)
+  readAt    DateTime? @map("read_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+  ticket    Ticket    @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, readAt])
+  @@index([ticketId])
+  @@map("ticket_alerts")
+}
+
 model TicketMessage {
   id          Int      @id @default(autoincrement())
   ticketId    Int      @map("ticket_id")
-  /// REPLY (visível ao solicitante), NOTE (só administradores) ou EVENT (histórico).
+  /// REPLY (visível ao solicitante), NOTE (só administradores) ou EVENT (registro antigo de situação, não é mais criado nem exibido).
   kind        String   @db.VarChar(10)
   legacyId    Int?     @map("legacy_id")
   authorId    Int?     @map("author_id")

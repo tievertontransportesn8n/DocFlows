@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { ChevronLeft, ChevronRight, Inbox, LifeBuoy, Plus, Search } from 'lucide-react'
 import { Topbar } from '@/components/layout/topbar'
-import { api, PriorityPill, StatusPill, TicketDate } from '@/components/tickets/ticket-ui'
+import { api, PriorityIcon, StatusPill, TicketDate } from '@/components/tickets/ticket-ui'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -23,6 +23,9 @@ type Meta = { categories: { id: number; name: string }[]; assigneeNames: string[
 
 const ALL = '@all'
 const START = { status: 'abertos', category: ALL, priority: ALL, assignee: ALL, q: '', page: 1 }
+
+/** Mesmas colunas no cabeçalho e nas linhas. Em telas menores a linha quebra e o cabeçalho some. */
+const columns = (isStaff: boolean) => cn('xl:grid xl:gap-x-4', isStaff ? 'xl:grid-cols-[minmax(0,1fr)_130px_140px_80px_180px_100px]' : 'xl:grid-cols-[minmax(0,1fr)_150px_160px_180px_100px]')
 
 export function TicketsView({ isStaff }: { isStaff: boolean }) {
   const [filters, setFilters] = useState(START)
@@ -133,7 +136,18 @@ export function TicketsView({ isStaff }: { isStaff: boolean }) {
 
         {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
 
-        <div className={cn('overflow-hidden rounded-xl border bg-card', loading && data && 'opacity-60')} aria-busy={loading}>
+        {/* overflow-clip (e não hidden) para o cabeçalho poder prender na rolagem da página. */}
+        <div className={"overflow-clip rounded-xl border bg-card"} aria-busy={loading}>
+          {!!data?.items.length && (
+            <div className={cn('sticky top-[45px] z-20 hidden border-b bg-muted px-4 py-2.5 text-xs font-semibold text-muted-foreground', columns(isStaff))}>
+              <span>Assunto</span>
+              <span>Responsável</span>
+              <span>Categoria</span>
+              {isStaff && <span className="text-center">Prioridade</span>}
+              <span className="text-center">Situação</span>
+              <span className="text-right">Atualizado</span>
+            </div>
+          )}
           {!data && !error && Array.from({ length: 5 }, (_, i) => <div key={i} className="border-b p-4 last:border-0"><Skeleton className="h-5 w-1/2" /><Skeleton className="mt-2 h-4 w-1/3" /></div>)}
           {data?.items.length === 0 && (
             <div className="flex flex-col items-center gap-2 p-12 text-center">
@@ -143,22 +157,22 @@ export function TicketsView({ isStaff }: { isStaff: boolean }) {
             </div>
           )}
           {data?.items.map((t) => (
-            <Link key={t.id} href={`/chamados/${t.id}`} className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b px-4 py-3 transition-colors last:border-0 hover:bg-muted/60">
+            <Link key={t.id} href={`/chamados/${t.id}`} className={cn('flex flex-wrap items-center gap-x-4 gap-y-2 border-b px-4 py-3 transition-colors last:border-0 hover:bg-muted/60', columns(isStaff), loading && 'opacity-60')}>
               <div className="min-w-0 flex-1 basis-64">
                 <p className={cn('flex items-center gap-2', t.unread ? 'font-semibold' : 'font-medium')}>
                   {t.unread && <span className="h-2 w-2 shrink-0 rounded-full bg-primary" role="img" aria-label="Novidade" />}
-                  <span className="truncate">{t.title}</span>
+                  <span className="truncate" title={t.title}>{t.title}</span>
                 </p>
                 <p className="mt-0.5 truncate text-xs text-muted-foreground">
-                  {[`#${t.id}`, isStaff && t.legacyCode, isStaff && t.requesterName, isStaff && t.sectorName, t.category?.name, t.subject?.name].filter(Boolean).join(' · ')}
+                  {[`#${t.id}`, isStaff && t.legacyCode, isStaff && t.requesterName, isStaff && t.sectorName, t.subject?.name].filter(Boolean).join(' · ')}
+                  {t.category && <span className="xl:hidden"> · {t.category.name}</span>}
                 </p>
               </div>
-              {isStaff && <span className="hidden w-36 truncate text-sm text-muted-foreground md:block">{t.assigneeName ?? 'Sem responsável'}</span>}
-              <div className="flex items-center gap-2">
-                {isStaff && <PriorityPill value={t.priority} />}
-                <StatusPill value={t.status} />
-              </div>
-              <TicketDate date={t.lastActivityAt} className="w-28 text-right text-xs text-muted-foreground" />
+              <span className="hidden w-36 truncate text-sm text-muted-foreground md:block xl:w-auto" title={t.assigneeName ?? undefined}>{t.assigneeName ?? 'Sem responsável'}</span>
+              <span className="hidden truncate text-sm text-muted-foreground xl:block" title={t.category?.name}>{t.category?.name ?? 'Sem categoria'}</span>
+              {isStaff && <span className="flex xl:justify-center"><PriorityIcon value={t.priority} /></span>}
+              <span className="flex min-w-0 xl:justify-center"><StatusPill value={t.status} /></span>
+              <TicketDate date={t.lastActivityAt} className="w-28 text-right text-xs text-muted-foreground xl:w-auto" />
             </Link>
           ))}
         </div>

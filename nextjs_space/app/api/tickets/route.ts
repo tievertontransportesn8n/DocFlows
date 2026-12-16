@@ -4,7 +4,9 @@ import { after, NextResponse } from 'next/server'
 import type { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/db'
 import { audit, listChanges } from '@/lib/audit'
+import { alertStaff } from '@/lib/ticket-alerts'
 import { notifyTicket } from '@/lib/ticket-mail'
+import { suggestTitle } from '@/lib/ticket-title'
 import { getContact, getTicketUser, parseId, visibleTickets } from '@/lib/ticket-service'
 import { CLOSED_STATUS, IMPACT_OPTIONS, impactPriority, isEmail, LIMITS, priorityInfo, summarize, TICKET_STATUSES, WAITING_STAFF } from '@/lib/tickets'
 
@@ -91,17 +93,19 @@ export async function POST(req: Request) {
   const sector = (user.sectorName ?? text(body?.sector)).replace(/\s+/g, ' ')
   const contact = await getContact(user.id)
   const email = contact.email ?? text(body?.email).toLowerCase()
-  const title = text(body?.title).replace(/\s+/g, ' ')
   const problem = text(body?.problem)
   const anydesk = text(body?.anydesk)
   const fail = (error: string, status = 400) => NextResponse.json({ error }, { status })
 
   if (!sector || sector.length > LIMITS.sector) return fail('Informe o setor.')
   if (!isEmail(email)) return fail('Informe um e-mail válido.')
-  if (title.length < 3 || title.length > LIMITS.title) return fail(`O título deve ter de 3 a ${LIMITS.title} caracteres.`)
   if (problem.length < 10 || problem.length > LIMITS.description) return fail('Conte um pouco mais sobre o que aconteceu.')
   if (!IMPACT_OPTIONS.some((o) => o.label === body.impact)) return fail('Informe o impacto.')
   if (anydesk.length > LIMITS.anydesk) return fail('O Anydesk informado é muito longo.')
+
+  // Vazio quando o assunto foi gerado do relato; a pessoa pode ter escrito ou corrigido o dela.
+  const title = text(body.title).replace(/\s+/g, ' ') || suggestTitle(problem) || ''
+  if (title.length < 3 || title.length > LIMITS.title) return fail(`O assunto deve ter de 3 a ${LIMITS.title} caracteres.`)
 
   let categoryId: number | null = null
   if (body.categoryId) {
@@ -125,9 +129,8 @@ export async function POST(req: Request) {
     data: {
       title, description: problem, summary: summarize(problem), categoryId, subjectId, sectorName: sector, contactEmail: email, anydesk: anydesk || null,
       priority: impactPriority(body.impact), requesterId: user.id, requesterName: user.name, staffUnread: true,
-      messages: { create: { kind: 'EVENT', authorId: user.id, authorName: user.name, body: 'Chamado aberto' } },
     },
-    select: { id: true, title: true, messages: { select: { id: true } } },
+    select: { id: true, title: true },
   })
   // O Anydesk informado vale para os próximos chamados. Campo vazio não apaga o cadastro.
   if (anydesk && anydesk !== contact.anydesk) {
@@ -135,8 +138,9 @@ export async function POST(req: Request) {
     await audit(user.id, 'UPDATE_OWN_ANYDESK', 'user', user.id, { name: user.name, changes: listChanges([['Anydesk', contact.anydesk, anydesk]]) })
   }
   await audit(user.id, 'CREATE_TICKET', 'ticket', ticket.id, { name: `#${ticket.id} ${ticket.title}` })
+  await alertStaff(ticket.id, user)
   after(async () => {
-    await notifyTicket(ticket.id, 'created', `${title}\n\n${problem}`, ticket.messages[0].id)
+    await notifyTicket(ticket.id, 'created', `${title}\n\n${problem}`)
     await notifyTicket(ticket.id, 'team-created', `${title}\n\n${problem}\n\nPrioridade: ${priorityInfo(impactPriority(body.impact)).label}`)
   })
   return NextResponse.json({ id: ticket.id }, { status: 201 })

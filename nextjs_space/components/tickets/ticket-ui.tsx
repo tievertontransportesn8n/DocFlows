@@ -1,7 +1,7 @@
 'use client'
 
 import { useRef } from 'react'
-import { Paperclip, X } from 'lucide-react'
+import { Flame, Paperclip, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { SafeDate } from '@/components/safe-format'
 import { Button } from '@/components/ui/button'
@@ -22,7 +22,18 @@ function Pill({ tone, children }: { tone: Tone; children: React.ReactNode }) {
 }
 
 export const StatusPill = ({ value }: { value: string }) => <Pill tone={statusInfo(value).tone}>{statusInfo(value).label}</Pill>
-export const PriorityPill = ({ value }: { value: string }) => <Pill tone={priorityInfo(value).tone}>{priorityInfo(value).label}</Pill>
+
+const FLAMES: Record<string, string> = {
+  CRITICA: 'fill-current text-red-600 dark:text-red-500',
+  ALTA: 'text-red-600 dark:text-red-500',
+  MEDIA: 'text-yellow-500 dark:text-yellow-400',
+  BAIXA: 'text-green-600 dark:text-green-500',
+}
+/** Chama na cor da prioridade; a crítica é preenchida, para não se confundir com a alta. */
+export function PriorityIcon({ value }: { value: string }) {
+  const label = `Prioridade ${priorityInfo(value).label.toLowerCase()}`
+  return <span role="img" aria-label={label} title={label} className="inline-flex"><Flame aria-hidden className={cn('h-5 w-5', FLAMES[value] ?? 'text-muted-foreground')} /></span>
+}
 
 /** Data e hora no horário de Brasília. */
 export const TicketDate = ({ date, className }: { date: string; className?: string }) => (
@@ -67,7 +78,7 @@ export async function uploadFiles(ticketId: number, files: File[], messageId?: n
 }
 
 /** Seleção de arquivos com as mesmas regras do servidor. */
-export function FilePicker({ files, onChange, disabled }: { files: File[]; onChange: (files: File[]) => void; disabled?: boolean }) {
+export function FilePicker({ files, onChange, disabled, iconOnly }: { files: File[]; onChange: (files: File[]) => void; disabled?: boolean; iconOnly?: boolean }) {
   const input = useRef<HTMLInputElement>(null)
 
   function add(list: FileList | null) {
@@ -83,19 +94,25 @@ export function FilePicker({ files, onChange, disabled }: { files: File[]; onCha
   }
 
   return (
-    <div className="flex flex-wrap items-center gap-2">
+    // iconOnly: o botão entra na linha do campo de mensagem e os arquivos ficam em uma linha acima.
+    <div className={iconOnly ? 'contents' : 'flex flex-wrap items-center gap-2'}>
       <input ref={input} type="file" multiple hidden aria-label="Anexar arquivos" accept={Object.keys(FILE_TYPES).map((e) => `.${e}`).join(',')} onChange={(e) => add(e.target.files)} />
-      <Button type="button" variant="outline" size="sm" disabled={disabled} onClick={() => input.current?.click()}>
-        <Paperclip className="mr-1.5 h-3.5 w-3.5" /> Anexar arquivo
-      </Button>
+      {iconOnly ? (
+        <Button type="button" variant="ghost" size="icon" className="h-11 w-11 shrink-0 rounded-full" aria-label="Anexar arquivo" title="Anexar arquivo" disabled={disabled} onClick={() => input.current?.click()}><Paperclip className="h-5 w-5" /></Button>
+      ) : (
+        <Button type="button" variant="outline" size="sm" disabled={disabled} onClick={() => input.current?.click()}>
+          <Paperclip className="mr-1.5 h-3.5 w-3.5" /> Anexar arquivo
+        </Button>
+      )}
       {files.map((file, i) => (
-        <span key={`${file.name}-${i}`} className="inline-flex max-w-[220px] items-center gap-1 rounded-full bg-muted py-1 pl-3 pr-1 text-xs">
+        <span key={`${file.name}-${i}`} className={cn('inline-flex max-w-[220px] items-center gap-1 rounded-full bg-muted py-1 pl-3 pr-1 text-xs', iconOnly && 'order-first')}>
           <span className="truncate">{file.name}</span>
           <button type="button" disabled={disabled} aria-label={`Remover ${file.name}`} className="rounded-full p-1 hover:bg-background" onClick={() => onChange(files.filter((_, n) => n !== i))}>
             <X className="h-3 w-3" />
           </button>
         </span>
       ))}
+      {iconOnly && files.length > 0 && <span className="order-first basis-full" />}
     </div>
   )
 }

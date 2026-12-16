@@ -3,7 +3,7 @@ export const dynamic = 'force-dynamic'
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/db'
 import { findTicket, getTicketUser, parseId } from '@/lib/ticket-service'
-import { fileType, MAX_FILE_MB, MAX_FILES } from '@/lib/tickets'
+import { CLOSED_STATUS, fileType, MAX_FILE_MB, MAX_FILES } from '@/lib/tickets'
 
 const MAX_PER_TICKET = 50
 
@@ -36,6 +36,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     messageId = message.id
   } else if (ticket.requesterId !== user.id) {
     return fail('Anexe o arquivo a uma resposta.')
+  } else if (ticket.status === CLOSED_STATUS) {
+    return fail('Este chamado já foi resolvido e não recebe novos arquivos.', 409)
   }
 
   const [inTarget, inTicket] = await Promise.all([

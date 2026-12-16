@@ -4,8 +4,9 @@ import { after, NextResponse } from 'next/server'
 import type { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/db'
 import { audit, listChanges } from '@/lib/audit'
+import { alertRequester } from '@/lib/ticket-alerts'
 import { notifyTicket } from '@/lib/ticket-mail'
-import { findTicket, getTicketUser, listStaff, parseId, PRIORITY_EVENT, visibleMessages } from '@/lib/ticket-service'
+import { findTicket, getTicketUser, listStaff, parseId, visibleMessages } from '@/lib/ticket-service'
 import { CLOSED_STATUS, isEmail, priorityInfo, statusInfo, TICKET_PRIORITIES, TICKET_STATUSES } from '@/lib/tickets'
 
 type Ctx = { params: Promise<{ id: string }> }
@@ -24,7 +25,7 @@ export async function GET(_req: Request, { params }: Ctx) {
       where: { AND: [{ ticketId: ticket.id }, visibleMessages(user)] },
       orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
       select: {
-        id: true, kind: true, authorName: true, fromStaff: true, body: true, legacyFiles: true, createdAt: true,
+        id: true, kind: true, authorId: true, authorName: true, fromStaff: true, body: true, legacyFiles: true, createdAt: true,
         emailStatus: user.isStaff, attachments: { select: fileFields, orderBy: { id: 'asc' } },
       },
     }),
@@ -40,13 +41,19 @@ export async function GET(_req: Request, { params }: Ctx) {
   }
   if (Object.keys(read).length) await prisma.ticket.update({ where: { id: ticket.id }, data: read })
 
+  // Lado do balão: à direita fica quem está lendo. Para quem atende, toda a equipe fica à direita.
+  const conversation = messages.map(({ authorId, ...m }) => ({
+    ...m,
+    own: authorId === user.id,
+    mine: isRequester ? authorId === user.id || !m.fromStaff : m.fromStaff,
+  }))
   return NextResponse.json({
     id: ticket.id, legacyCode: ticket.legacyCode, title: ticket.title, description: ticket.description, summary: ticket.summary,
     status: ticket.status, ...(user.isStaff ? { priority: ticket.priority } : {}), category, subject, sectorName: ticket.sectorName,
     requesterName: ticket.requesterName, contactEmail: ticket.contactEmail, anydesk: ticket.anydesk,
     assigneeId: ticket.assigneeId, assigneeName: ticket.assigneeName, legacyFiles: ticket.legacyFiles,
     createdAt: ticket.createdAt, closedAt: ticket.closedAt, lastActivityAt: ticket.lastActivityAt,
-    linked: ticket.requesterId !== null, isStaff: user.isStaff, messages, attachments,
+    linked: ticket.requesterId !== null, isStaff: user.isStaff, isRequester, messages: conversation, attachments,
   })
 }
 
@@ -67,7 +74,9 @@ export async function PATCH(req: Request, { params }: Ctx) {
 
   const now = new Date()
   const data: Prisma.TicketUncheckedUpdateInput = {}
-  const events: string[] = []
+  /** Mudanças contadas ao solicitante por e-mail. A prioridade é informação da equipe e fica de fora. */
+  const shared: string[] = []
+  const changes: [string, string | null, string | null][] = []
   let statusEvent: string | null = null
 
   if (body.contactEmail !== undefined) {
@@ -86,7 +95,6 @@ export async function PATCH(req: Request, { params }: Ctx) {
   if (body.priority !== undefined && body.priority !== ticket.priority) {
     if (!TICKET_PRIORITIES.some((p) => p.value === body.priority)) return fail('Prioridade inválida.')
     data.priority = body.priority
-    events.push(`${PRIORITY_EVENT}${priorityInfo(ticket.priority).label} → ${priorityInfo(body.priority).label}`)
   }
   if (body.categoryId !== undefined && (body.categoryId ?? null) !== ticket.categoryId) {
     const category = body.categoryId === null ? null : await prisma.ticketCategory.findUnique({ where: { id: parseId(body.categoryId) ?? 0 } })
@@ -94,7 +102,9 @@ export async function PATCH(req: Request, { params }: Ctx) {
     data.categoryId = category?.id ?? null
     // O assunto pertence à categoria: muda junto.
     data.subjectId = null
-    events.push(`Categoria: ${category?.name ?? 'sem categoria'}`)
+    const previous = ticket.categoryId ? await prisma.ticketCategory.findUnique({ where: { id: ticket.categoryId }, select: { name: true } }) : null
+    changes.push(['Categoria', previous?.name ?? null, category?.name ?? null])
+    shared.push(`Categoria: ${category?.name ?? 'sem categoria'}`)
   }
   const current = data.categoryId === undefined
     ? { categoryId: ticket.categoryId, subjectId: ticket.subjectId }
@@ -104,7 +114,7 @@ export async function PATCH(req: Request, { params }: Ctx) {
       : await prisma.ticketSubject.findFirst({ where: { id: parseId(body.subjectId) ?? 0, categoryId: current.categoryId } })
     if (body.subjectId !== null && !subject) return fail('Assunto inválido.')
     data.subjectId = subject?.id ?? null
-    events.push(`Assunto: ${subject?.name ?? 'sem assunto'}`)
+    shared.push(`Assunto: ${subject?.name ?? 'sem assunto'}`)
   }
   if (body.assigneeId !== undefined) {
     const assignee = body.assigneeId === null ? null : (await listStaff()).find((s) => s.id === Number(body.assigneeId))
@@ -112,39 +122,33 @@ export async function PATCH(req: Request, { params }: Ctx) {
     if ((assignee?.name ?? null) !== ticket.assigneeName || (assignee?.id ?? null) !== ticket.assigneeId) {
       data.assigneeId = assignee?.id ?? null
       data.assigneeName = assignee?.name ?? null
-      events.push(assignee ? `Responsável: ${assignee.name}` : 'Responsável removido')
+      shared.push(assignee ? `Responsável: ${assignee.name}` : 'Responsável removido')
     }
   }
-  // A prioridade é informação da equipe: não gera aviso nem e-mail para o solicitante.
-  const shared = events.filter((e) => !e.startsWith(PRIORITY_EVENT))
   if (user.isStaff && shared.length) data.requesterUnread = true
   if (Object.keys(data).length === 0) return NextResponse.json({ ok: true })
 
-  const event = (text: string) => prisma.ticketMessage.create({
-    data: { ticketId: ticket.id, kind: 'EVENT', authorId: user.id, authorName: user.name, fromStaff: user.isStaff, body: text },
-  })
-  const [updated, ...created] = await prisma.$transaction([
-    prisma.ticket.update({ where: { id: ticket.id }, data: { ...data, localChangedAt: now, lastActivityAt: now } }),
-    ...[...(statusEvent ? [statusEvent] : []), ...events].map(event),
-  ])
-
+  // O histórico das mudanças fica nos Logs do sistema; a conversa só tem mensagens.
+  const updated = await prisma.ticket.update({ where: { id: ticket.id }, data: { ...data, localChangedAt: now, lastActivityAt: now } })
   await audit(user.id, 'UPDATE_TICKET', 'ticket', ticket.id, {
     name: `#${ticket.id} ${ticket.title}`,
     changes: listChanges([
       ['Situação', statusInfo(ticket.status).label, statusInfo(updated.status).label],
       ['Prioridade', priorityInfo(ticket.priority).label, priorityInfo(updated.priority).label],
       ['Responsável', ticket.assigneeName, updated.assigneeName],
+      ...changes,
       ['E-mail de aviso', ticket.contactEmail, updated.contactEmail],
     ]),
   })
+  if (statusEvent && user.isStaff) await alertRequester(ticket, user.id, `Chamado #${ticket.id} atualizado: ${statusInfo(updated.status).label}`)
   // Um único e-mail por alteração, mesmo que mude mais de um campo.
   if (statusEvent || shared.length) {
     const status = !statusEvent ? null
       : updated.status !== CLOSED_STATUS ? statusEvent
-      : user.isStaff ? 'Seu chamado foi marcado como resolvido. Se o problema continuar, responda no chamado para reabri-lo.'
-      : 'Você encerrou este chamado. Se o problema voltar, responda no chamado para reabri-lo.'
+      : user.isStaff ? 'Seu chamado foi marcado como resolvido. Se o problema continuar, abra um novo chamado.'
+      : 'Você encerrou este chamado. Se o problema voltar, abra um novo chamado.'
     const text = [status, ...shared].filter(Boolean).join('\n')
-    after(() => notifyTicket(ticket.id, statusEvent ? 'status' : 'update', text, created.find((m) => !m.body.startsWith(PRIORITY_EVENT))?.id))
+    after(() => notifyTicket(ticket.id, statusEvent ? 'status' : 'update', text))
   }
   return NextResponse.json({ ok: true })
 }

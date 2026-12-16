@@ -195,3 +195,18 @@ EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 DO $$ BEGIN
   ALTER TABLE "tickets" ADD CONSTRAINT "tickets_subject_id_fkey" FOREIGN KEY ("subject_id") REFERENCES "ticket_subjects"("id") ON DELETE SET NULL ON UPDATE CASCADE;
 EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+
+-- Avisos de chamados no sininho: novo chamado (administradores) e retorno da equipe (solicitante).
+CREATE TABLE IF NOT EXISTS "ticket_alerts" (
+    "id" SERIAL NOT NULL,
+    "ticket_id" INTEGER NOT NULL,
+    "user_id" INTEGER NOT NULL,
+    "title" VARCHAR(300) NOT NULL,
+    "read_at" TIMESTAMP(3),
+    "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT "ticket_alerts_pkey" PRIMARY KEY ("id"),
+    CONSTRAINT "ticket_alerts_ticket_id_fkey" FOREIGN KEY ("ticket_id") REFERENCES "tickets"("id") ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT "ticket_alerts_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "users"("id") ON DELETE CASCADE ON UPDATE CASCADE
+);
+CREATE INDEX IF NOT EXISTS "ticket_alerts_user_id_read_at_idx" ON "ticket_alerts"("user_id", "read_at");
+CREATE INDEX IF NOT EXISTS "ticket_alerts_ticket_id_idx" ON "ticket_alerts"("ticket_id");

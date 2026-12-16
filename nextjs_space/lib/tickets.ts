@@ -103,11 +103,15 @@ export function guessCategory<T extends { name: string }>(text: string, categori
 /** "Pessoal", "equipe" etc. só são saudação quando seguidos de pontuação: "Pessoal do fiscal…" faz parte do relato. */
 const GREETING = /^(?:(?:bom dia|boa tarde|boa noite|ol[áa]|oi|opa|prezad[oa]s?|car[oa]s|tudo bem|por favor|por gentileza)(?!\p{L})[\s,.!?;:-]*|(?:pessoal|gente|equipe|ti)\s*[,.!?;:\n]+\s*)/iu
 const SUMMARY_LENGTH = 220
+function stripGreeting(value: string): string {
+  let text = value.trim()
+  while (GREETING.test(text)) text = text.replace(GREETING, '')
+  return text || value.trim()
+}
+
 /** Encurta o relato: tira a saudação e mantém as primeiras frases. */
 export function summarize(problem: string): string {
-  let text = problem.trim()
-  while (GREETING.test(text)) text = text.replace(GREETING, '')
-  const sentences = (text || problem.trim()).split(/\n+|(?<=[.!?])\s+/).map((s) => s.replace(/\s+/g, ' ').trim()).filter(Boolean)
+  const sentences = stripGreeting(problem).split(/\n+|(?<=[.!?])\s+/).map((s) => s.replace(/\s+/g, ' ').trim()).filter(Boolean)
   let short = ''
   for (const sentence of sentences) {
     const next = short ? `${short}${/[.!?:;,]$/.test(short) ? '' : '.'} ${sentence}` : sentence
