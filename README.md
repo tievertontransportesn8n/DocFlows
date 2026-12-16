@@ -219,7 +219,7 @@ Usuário é obrigatório e único (3 a 60 caracteres); senha com mínimo de 6, g
 
 ### 8.1.2 Módulos por usuário
 
-Na edição, marque o que o usuário pode usar: Organograma, Lembretes, Kanban e cada categoria de documentação. Sem configuração, tudo fica liberado; `ADMIN` acessa sempre tudo. A regra vale no servidor (páginas, APIs e busca) e mudanças de perfil, setor, módulos ou inativação têm efeito imediato, sem novo login. Os módulos bloqueados ficam em `users.blocked_modules` (`lib/modules.ts`).
+Na edição, marque o que o usuário pode usar: Organograma, Lembretes, Kanban, EVA IA e cada categoria de documentação. Sem configuração, tudo fica liberado; `ADMIN` acessa sempre tudo. A regra vale no servidor (páginas, APIs e busca) e mudanças de perfil, setor, módulos ou inativação têm efeito imediato, sem novo login. Os módulos bloqueados ficam em `users.blocked_modules` (`lib/modules.ts`).
 
 ---
 

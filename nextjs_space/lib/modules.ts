@@ -12,6 +12,7 @@ export const MODULES: ModuleInfo[] = [
   { key: 'ORGANOGRAMA', label: 'Organograma', group: 'Empresa' },
   { key: 'LEMBRETES', label: 'Lembretes', group: 'Ferramentas' },
   { key: 'KANBAN', label: 'Kanban', group: 'Ferramentas' },
+  { key: 'EVA_IA', label: 'EVA IA', group: 'Ferramentas' },
   ...CATEGORIES.map((c) => ({ key: docModule(c.value), label: c.label, group: 'Documentação' })),
 ]
 

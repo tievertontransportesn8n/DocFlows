@@ -20,7 +20,7 @@ import { useReminders } from '@/components/reminders/reminders-provider'
 import {
   PanelLeftClose, PanelLeftOpen, Search, Menu,
   Users, Building2, Database,
-  LayoutDashboard, Network, Bell, Wrench, ChevronDown, KanbanSquare, History
+  LayoutDashboard, Network, Bell, Wrench, ChevronDown, KanbanSquare, History, Bot
 } from 'lucide-react'
 
 type DocCounts = Record<string, number>
@@ -37,6 +37,7 @@ export function Sidebar({ children }: { children: React.ReactNode }) {
   const tools = [
     { href: '/lembretes', icon: Bell, label: 'Lembretes', badge: activeReminders, module: 'LEMBRETES' },
     { href: '/kanban', icon: KanbanSquare, label: 'Kanban', badge: 0, module: 'KANBAN' },
+    { href: 'http://192.168.1.119:3000', icon: Bot, label: 'EVA IA', badge: 0, module: 'EVA_IA' },
   ].filter((t) => canUseModule(user, t.module))
   const showOrgChart = canUseModule(user, 'ORGANOGRAMA')
   const categories = CATEGORIES.filter((c) => canUseModule(user, docModule(c.value)))
@@ -178,6 +179,7 @@ export function Sidebar({ children }: { children: React.ReactNode }) {
                       <TooltipTrigger asChild>
                         <Link
                           href={item.href}
+                          {...(item.href.startsWith('http') && { target: '_blank', rel: 'noopener noreferrer' })}
                           className={cn(
                             'relative flex items-center justify-center rounded-md p-2 transition-colors',
                             active ? 'bg-primary/20 text-white' : 'text-white/60 hover:text-white hover:bg-white/10'
@@ -219,6 +221,7 @@ export function Sidebar({ children }: { children: React.ReactNode }) {
                       <Link
                         key={item.href}
                         href={item.href}
+                        {...(item.href.startsWith('http') && { target: '_blank', rel: 'noopener noreferrer' })}
                         className={cn(
                           'flex items-center gap-3 rounded-md px-3 py-1.5 text-sm transition-colors',
                           active ? 'bg-primary/20 text-white font-medium' : 'text-white/60 hover:text-white hover:bg-white/10'
