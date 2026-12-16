@@ -123,6 +123,8 @@ model User {
   documentVersions DocumentVersion[]
   auditLogs       AuditLog[]
   sessions        UserSession[]
+  noticesSent     Notice[]          @relation("NoticeAuthor")
+  noticesReceived NoticeRecipient[]
 
   @@index([roleId])
   @@index([sectorId])
@@ -349,4 +351,41 @@ model FieldMapping {
   @@unique([screenId, columnName])
   @@index([screenId])
   @@map("field_mappings")
+}
+
+/// Aviso/recado da Central de Avisos (ver lib/notices.ts).
+model Notice {
+  id         Int       @id @default(autoincrement())
+  title      String    @db.VarChar(120)
+  message    String
+  /// INFO | ATENCAO | URGENTE | MANUTENCAO
+  type       String    @default("INFO") @db.VarChar(20)
+  authorId   Int       @map("author_id")
+  /// Setor do remetente no envio (nulo para administradores)
+  sectorId   Int?      @map("sector_id")
+  /// Exibir até (nulo = até ser encerrado manualmente)
+  endsAt     DateTime? @map("ends_at")
+  closedAt   DateTime? @map("closed_at")
+  closedById Int?      @map("closed_by_id")
+  createdAt  DateTime  @default(now()) @map("created_at")
+  author     User      @relation("NoticeAuthor", fields: [authorId], references: [id])
+  recipients NoticeRecipient[]
+
+  @@index([authorId, createdAt(sort: Desc)])
+  @@index([closedAt, endsAt])
+  @@map("notices")
+}
+
+/// Destinatário de um aviso; readAt guarda a confirmação de leitura.
+model NoticeRecipient {
+  id       Int       @id @default(autoincrement())
+  noticeId Int       @map("notice_id")
+  userId   Int       @map("user_id")
+  readAt   DateTime? @map("read_at")
+  notice   Notice    @relation(fields: [noticeId], references: [id], onDelete: Cascade)
+  user     User      @relation(fields: [userId], references: [id])
+
+  @@unique([noticeId, userId])
+  @@index([userId, readAt])
+  @@map("notice_recipients")
 }

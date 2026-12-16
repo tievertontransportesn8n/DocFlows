@@ -267,6 +267,20 @@ yarn prisma generate
 
 ---
 
+## 8.1.5 Central de avisos (sininho no topo)
+
+Recados com prioridade: o aviso novo abre no centro da tela do destinatário e fica no sininho até ser confirmado (`Entendi`), encerrado ou vencer o prazo de exibição.
+
+- **Quem envia:** administradores (para todos os logados no momento ou para usuários escolhidos) e usuários com nível **Gestor** ou **Coordenador** no organograma (somente usuários escolhidos do próprio setor). Administradores não recebem avisos. A regra é validada no servidor e relida do banco a cada envio.
+- **Tipos:** Informativo, Atenção, Urgente e Manutenção / Sistema fora (`lib/notices.ts`).
+- **Tela de gestão:** `/avisos` (menu Ferramentas do Usuário → Avisos, só para quem pode enviar): envio, prazo opcional, acompanhamento de quem confirmou e "Encerrar agora".
+- **Banco:** aplicar `prisma/avisos.sql` (aditivo e idempotente) e gerar o cliente. Na pasta `nextjs_space`:
+
+```bash
+yarn prisma db execute --file prisma/avisos.sql --schema prisma/schema.prisma
+yarn prisma generate
+```
+
 ## 8.2 Login usando a tabela de usuários do seu banco
 
 1. **Administração → Integração → editar a conexão**.

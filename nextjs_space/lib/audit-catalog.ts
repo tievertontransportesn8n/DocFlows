@@ -19,6 +19,7 @@ export const LOG_SCREENS: { value: string; label: string }[] = [
   { value: 'organograma', label: 'Organograma' },
   { value: 'lembretes', label: 'Lembretes' },
   { value: 'kanban', label: 'Kanban' },
+  { value: 'avisos', label: 'Central de Avisos' },
   ...CATEGORIES.map((c) => ({ value: docScreen(c.value), label: `Documentação · ${c.label}` })),
   { value: 'integracao', label: 'Integração' },
   { value: 'usuarios', label: 'Usuários' },
@@ -79,6 +80,9 @@ export const LOG_ACTIONS: Record<string, ActionInfo> = {
   UPDATE_DATASOURCE: { label: 'Alterou conexão', kind: 'update', screen: 'integracao' },
   DELETE_DATASOURCE: { label: 'Excluiu conexão', kind: 'delete', screen: 'integracao' },
   TEST_DATASOURCE: { label: 'Testou conexão', kind: 'update', screen: 'integracao' },
+
+  CREATE_NOTICE: { label: 'Enviou aviso', kind: 'create', screen: 'avisos' },
+  CLOSE_NOTICE: { label: 'Encerrou aviso', kind: 'update', screen: 'avisos' },
 
   UPDATE_LOG_SETTINGS: { label: 'Alterou configurações dos logs', kind: 'update', screen: 'logs' },
   EXPORT_LOGS: { label: 'Exportou logs', kind: 'access', screen: 'logs' },

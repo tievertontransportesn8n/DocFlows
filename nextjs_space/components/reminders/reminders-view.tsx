@@ -1,15 +1,14 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { Bell, BellOff, BellRing, Check, Pencil, Plus, Trash2, Volume2, VolumeX, AlarmClock } from 'lucide-react'
+import { Bell, Check, Pencil, Plus, Trash2, AlarmClock } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { Badge } from '@/components/ui/badge'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { ReminderDialog } from '@/components/reminders/reminder-dialog'
 import { useReminders } from '@/components/reminders/reminders-provider'
-import { Reminder, SOUNDS, fireTime, formatWhen, isOverdue } from '@/lib/reminders'
-import { cn } from '@/lib/utils'
+import { SoundSettings } from '@/components/reminders/sound-settings'
+import { Reminder, fireTime, formatWhen, isOverdue } from '@/lib/reminders'
 
 type Filter = 'ACTIVE' | 'OVERDUE' | 'DONE'
 
@@ -41,52 +40,8 @@ export function RemindersView() {
           <h1 className="font-display text-2xl font-semibold">Lembretes</h1>
           <p className="text-sm text-muted-foreground">Avisos com som e pop-up enquanto o DocFlows estiver aberto.</p>
         </div>
+        <SoundSettings />
         <Button onClick={r.openNew} className="gap-2"><Plus className="h-4 w-4" /> Novo lembrete</Button>
-      </div>
-
-      {/* Preferências */}
-      <div className="mb-6 flex flex-wrap items-center gap-2 rounded-xl border bg-card p-3 text-sm">
-        <Button variant="outline" size="sm" onClick={() => r.setMuted(!r.settings.muted)} className="gap-2">
-          {r.settings.muted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
-          {r.settings.muted ? 'Som silenciado' : 'Som ativado'}
-        </Button>
-        <Button variant="ghost" size="sm" onClick={() => r.testSound()}>Testar som</Button>
-        <div className="ml-auto flex items-center gap-2">
-          {r.notifPermission === 'granted' && <Badge variant="secondary" className="gap-1"><BellRing className="h-3 w-3" /> Notificações do sistema ativas</Badge>}
-          {r.notifPermission === 'denied' && <Badge variant="secondary" className="gap-1"><BellOff className="h-3 w-3" /> Notificações bloqueadas no navegador</Badge>}
-          {r.notifPermission === 'default' && (
-            <Button size="sm" variant="outline" onClick={r.requestNotifPermission}>Ativar notificações do sistema</Button>
-          )}
-        </div>
-      </div>
-
-      {/* Toque do alerta */}
-      <div className="mb-6 rounded-xl border bg-card p-3">
-        <p className="mb-2 text-sm font-medium">Toque do alerta</p>
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-          {SOUNDS.map((snd) => {
-            const selected = r.settings.sound === snd.id
-            return (
-              <button
-                key={snd.id}
-                type="button"
-                onClick={() => r.setSound(snd.id)}
-                aria-pressed={selected}
-                className={cn(
-                  'flex items-start gap-2 rounded-lg border p-2.5 text-left transition-colors hover:bg-accent',
-                  selected && 'border-primary bg-primary/10',
-                )}
-              >
-                <Volume2 className={cn('mt-0.5 h-4 w-4 shrink-0', selected ? 'text-primary' : 'text-muted-foreground')} />
-                <span className="min-w-0">
-                  <span className="block text-sm font-medium">{snd.label}</span>
-                  <span className="block text-xs text-muted-foreground">{snd.desc}</span>
-                </span>
-              </button>
-            )
-          })}
-        </div>
-        <p className="mt-2 text-xs text-muted-foreground">Clique em um toque para escolher e ouvir. {r.settings.muted && 'O som está silenciado: o toque só será usado quando ativar o som.'}</p>
       </div>
 
       <Tabs value={filter} onValueChange={(v) => setFilter(v as Filter)} className="mb-4">

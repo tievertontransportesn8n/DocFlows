@@ -17,6 +17,8 @@ import { UserMenu } from '@/components/layout/user-menu'
 import { CommandPalette } from '@/components/layout/command-palette'
 import { ThemeToggle } from '@/components/theme-toggle'
 import { useReminders } from '@/components/reminders/reminders-provider'
+import { useNotices } from '@/components/notices/notices-provider'
+import { NoticeBell } from '@/components/notices/notice-bell'
 import {
   PanelLeftClose, PanelLeftOpen, Search, Menu,
   Users, Building2, Database,
@@ -31,6 +33,7 @@ export function Sidebar({ children }: { children: React.ReactNode }) {
   const user = session?.user as any
   const isAdmin = user?.role === 'ADMIN'
   const { activeCount: activeReminders } = useReminders()
+  const { canSend: canSendNotices } = useNotices()
 
   const [collapsed, setCollapsed] = useState(false)
   const [toolsOpen, setToolsOpen] = useState(true)
@@ -38,6 +41,8 @@ export function Sidebar({ children }: { children: React.ReactNode }) {
     { href: '/lembretes', icon: Bell, label: 'Lembretes', badge: activeReminders, module: 'LEMBRETES' },
     { href: '/kanban', icon: KanbanSquare, label: 'Kanban', badge: 0, module: 'KANBAN' },
     { href: 'http://192.168.1.119:3000', icon: Bot, label: 'EVA IA', badge: 0, module: 'EVA_IA' },
+    // Administradores, gestores e coordenadores enviam avisos
+    ...(canSendNotices ? [{ href: '/avisos', icon: Megaphone, label: 'Avisos', badge: 0, module: 'AVISOS' }] : []),
   ].filter((t) => canUseModule(user, t.module))
   const showOrgChart = canUseModule(user, 'ORGANOGRAMA')
   const categories = CATEGORIES.filter((c) => canUseModule(user, docModule(c.value)))
@@ -409,6 +414,7 @@ export function Sidebar({ children }: { children: React.ReactNode }) {
             <Button variant="ghost" size="icon"><Menu className="h-5 w-5" /></Button>
           </SheetTrigger>
           <span className="font-display font-semibold">DocFlows</span>
+          <div className="ml-auto"><NoticeBell /></div>
         </div>
         <SheetContent side="left" className="w-[280px] p-0">
           {sidebarContent}
@@ -416,9 +422,15 @@ export function Sidebar({ children }: { children: React.ReactNode }) {
       </Sheet>
 
       {/* Main content */}
-      <main className="flex-1 overflow-auto lg:pt-0 pt-14">
-        {children}
-      </main>
+      <div className="flex min-w-0 flex-1 flex-col">
+        {/* Barra superior: Central de avisos */}
+        <div className="hidden h-12 shrink-0 items-center justify-end border-b px-4 lg:flex">
+          <NoticeBell />
+        </div>
+        <main className="flex-1 overflow-auto lg:pt-0 pt-14">
+          {children}
+        </main>
+      </div>
 
       <CommandPalette open={cmdOpen} onOpenChange={setCmdOpen} />
     </div>
