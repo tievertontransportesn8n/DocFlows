@@ -2,10 +2,11 @@
   "name": "app",
   "private": true,
   "scripts": {
-    "dev": "next dev",
-    "dev:local": "next dev -H 0.0.0.0 -p 3001",
-    "build": "next build",
-    "start": "next start",
+    "db:update": "node scripts/update-db.mjs",
+    "dev": "node scripts/update-db.mjs && prisma generate && next dev",
+    "dev:local": "node scripts/update-db.mjs && prisma generate && next dev -H 0.0.0.0 -p 3001",
+    "build": "prisma generate && next build",
+    "start": "node scripts/update-db.mjs && next start",
     "lint": "eslint .",
     "setup": "prisma generate && prisma db push --skip-generate && prisma db seed",
     "test:auth": "node scripts/auth-smoke.mjs"

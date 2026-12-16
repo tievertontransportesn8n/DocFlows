@@ -22,14 +22,16 @@ if errorlevel 1 (
   exit /b 1
 )
 
-if not exist node_modules (
-  echo [DocFlows] Instalando dependencias...
-  call yarn install
-  if errorlevel 1 goto erro
-)
+echo [DocFlows] Conferindo dependencias...
+call yarn install
+if errorlevel 1 goto erro
 
 echo [DocFlows] Gerando cliente Prisma...
 call yarn prisma generate
+if errorlevel 1 goto erro
+
+echo [DocFlows] Atualizando o banco...
+call yarn db:update
 if errorlevel 1 goto erro
 
 echo [DocFlows] Sincronizando schema...

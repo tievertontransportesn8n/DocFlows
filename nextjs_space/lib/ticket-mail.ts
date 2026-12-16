@@ -7,7 +7,7 @@ const escapeHtml = (s: string) =>
 
 const FOOTER = 'Mensagem automática: responda pelo DocFlows.'
 
-/** Conta de envio, lida do .env (ver README, seção 8.1.4). Sem servidor e remetente, nenhum aviso sai. */
+/** Conta de envio, lida do .env (ver README, seção 8.1.6). Sem servidor e remetente, nenhum aviso sai. */
 function mailSettings() {
   const env = (key: string) => process.env[`CHAMADOS_${key}`]?.trim() || null
   const smtpHost = env('SMTP_HOST')

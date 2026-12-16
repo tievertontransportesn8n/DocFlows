@@ -20,10 +20,12 @@ export const LOG_SCREENS: { value: string; label: string }[] = [
   { value: 'chamados', label: 'Chamados' },
   { value: 'lembretes', label: 'Lembretes' },
   { value: 'kanban', label: 'Kanban' },
+  { value: 'avisos', label: 'Central de Avisos' },
   ...CATEGORIES.map((c) => ({ value: docScreen(c.value), label: `Documentação · ${c.label}` })),
   { value: 'integracao', label: 'Integração' },
   { value: 'usuarios', label: 'Usuários' },
   { value: 'setores', label: 'Setores' },
+  { value: 'novidades', label: 'Novidades' },
   { value: 'coordenacoes', label: 'Coordenações' },
   { value: 'logs', label: 'Logs do sistema' },
 ]
@@ -85,10 +87,17 @@ export const LOG_ACTIONS: Record<string, ActionInfo> = {
   UPDATE_TICKET_SUBJECT: { label: 'Alterou assunto de chamado', kind: 'update', screen: 'chamados' },
   UPDATE_TICKET_CATEGORY: { label: 'Alterou categoria de chamado', kind: 'update', screen: 'chamados' },
 
+  CREATE_ANNOUNCEMENT: { label: 'Criou novidade', kind: 'create', screen: 'novidades' },
+  UPDATE_ANNOUNCEMENT: { label: 'Alterou novidade', kind: 'update', screen: 'novidades' },
+  DELETE_ANNOUNCEMENT: { label: 'Excluiu novidade', kind: 'delete', screen: 'novidades' },
+
   CREATE_DATASOURCE: { label: 'Criou conexão', kind: 'create', screen: 'integracao' },
   UPDATE_DATASOURCE: { label: 'Alterou conexão', kind: 'update', screen: 'integracao' },
   DELETE_DATASOURCE: { label: 'Excluiu conexão', kind: 'delete', screen: 'integracao' },
   TEST_DATASOURCE: { label: 'Testou conexão', kind: 'update', screen: 'integracao' },
+
+  CREATE_NOTICE: { label: 'Enviou aviso', kind: 'create', screen: 'avisos' },
+  CLOSE_NOTICE: { label: 'Encerrou aviso', kind: 'update', screen: 'avisos' },
 
   UPDATE_LOG_SETTINGS: { label: 'Alterou configurações dos logs', kind: 'update', screen: 'logs' },
   EXPORT_LOGS: { label: 'Exportou logs', kind: 'access', screen: 'logs' },

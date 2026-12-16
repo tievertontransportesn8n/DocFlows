@@ -17,10 +17,12 @@ import { UserMenu } from '@/components/layout/user-menu'
 import { CommandPalette } from '@/components/layout/command-palette'
 import { ThemeToggle } from '@/components/theme-toggle'
 import { useReminders } from '@/components/reminders/reminders-provider'
+import { useNotices } from '@/components/notices/notices-provider'
+import { NoticeBell } from '@/components/notices/notice-bell'
 import {
   PanelLeftClose, PanelLeftOpen, Search, Menu,
   Users, Building2, Database,
-  LayoutDashboard, Network, Bell, Wrench, ChevronDown, KanbanSquare, History, Bot, LifeBuoy
+  LayoutDashboard, Network, Bell, Wrench, ChevronDown, KanbanSquare, History, Bot, Newspaper, Megaphone, LifeBuoy
 } from 'lucide-react'
 
 type DocCounts = Record<string, number>
@@ -31,6 +33,7 @@ export function Sidebar({ children }: { children: React.ReactNode }) {
   const user = session?.user as any
   const isAdmin = user?.role === 'ADMIN'
   const { activeCount: activeReminders } = useReminders()
+  const { canSend: canSendNotices } = useNotices()
 
   const [collapsed, setCollapsed] = useState(false)
   const [toolsOpen, setToolsOpen] = useState(true)
@@ -38,6 +41,8 @@ export function Sidebar({ children }: { children: React.ReactNode }) {
     { href: '/lembretes', icon: Bell, label: 'Lembretes', badge: activeReminders, module: 'LEMBRETES' },
     { href: '/kanban', icon: KanbanSquare, label: 'Kanban', badge: 0, module: 'KANBAN' },
     { href: 'http://192.168.1.119:3000', icon: Bot, label: 'EVA IA', badge: 0, module: 'EVA_IA' },
+    // Administradores, gestores e coordenadores enviam avisos
+    ...(canSendNotices ? [{ href: '/avisos', icon: Megaphone, label: 'Avisos', badge: 0, module: 'AVISOS' }] : []),
   ].filter((t) => canUseModule(user, t.module))
   const [pendingTickets, setPendingTickets] = useState(0)
   const canUseTickets = canUseModule(user, 'CHAMADOS')
@@ -136,6 +141,40 @@ export function Sidebar({ children }: { children: React.ReactNode }) {
       </div>
 
       <ScrollArea className="flex-1 px-3">
+
+        {/* Novidades (página inicial) */}
+        <nav className="mb-3">
+          {collapsed ? (
+            <TooltipProvider delayDuration={0}>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Link
+                    href="/"
+                    aria-label="Novidades"
+                    className={cn(
+                      'flex items-center justify-center rounded-md p-2 transition-colors',
+                      pathname === '/' ? 'bg-primary/20 text-white' : 'text-white/60 hover:text-white hover:bg-white/10'
+                    )}
+                  >
+                    <Newspaper className="h-5 w-5" />
+                  </Link>
+                </TooltipTrigger>
+                <TooltipContent side="right">Novidades</TooltipContent>
+              </Tooltip>
+            </TooltipProvider>
+          ) : (
+            <Link
+              href="/"
+              className={cn(
+                'flex items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors',
+                pathname === '/' ? 'bg-primary/20 text-white font-medium' : 'text-white/60 hover:text-white hover:bg-white/10'
+              )}
+            >
+              <Newspaper className="h-4 w-4 shrink-0" />
+              <span className="flex-1 truncate">Novidades</span>
+            </Link>
+          )}
+        </nav>
 
         {/* Empresa */}
         {company.length > 0 && <div className={cn('mb-1', collapsed && 'px-0')}>
@@ -313,6 +352,7 @@ export function Sidebar({ children }: { children: React.ReactNode }) {
                 { href: '/admin/chamados', icon: LifeBuoy, label: 'Configurar chamados' },
                 { href: '/admin/usuarios', icon: Users, label: 'Usuários' },
                 { href: '/admin/setores', icon: Building2, label: 'Setores' },
+                { href: '/admin/novidades', icon: Megaphone, label: 'Cadastrar Novidades' },
                 { href: '/admin/logs', icon: History, label: 'Logs do sistema' },
               ].map((item) => {
                 const active = pathname === item.href
@@ -389,6 +429,7 @@ export function Sidebar({ children }: { children: React.ReactNode }) {
             <Button variant="ghost" size="icon"><Menu className="h-5 w-5" /></Button>
           </SheetTrigger>
           <span className="font-display font-semibold">DocFlows</span>
+          <div className="ml-auto"><NoticeBell /></div>
         </div>
         <SheetContent side="left" className="w-[280px] p-0">
           {sidebarContent}
@@ -396,9 +437,15 @@ export function Sidebar({ children }: { children: React.ReactNode }) {
       </Sheet>
 
       {/* Main content */}
-      <main className="flex-1 overflow-auto lg:pt-0 pt-14">
-        {children}
-      </main>
+      <div className="flex min-w-0 flex-1 flex-col">
+        {/* Barra superior: Central de avisos */}
+        <div className="hidden h-12 shrink-0 items-center justify-end border-b px-4 lg:flex">
+          <NoticeBell />
+        </div>
+        <main className="flex-1 overflow-auto lg:pt-0 pt-14">
+          {children}
+        </main>
+      </div>
 
       <CommandPalette open={cmdOpen} onOpenChange={setCmdOpen} />
     </div>

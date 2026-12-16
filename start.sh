@@ -23,13 +23,14 @@ fi
 
 echo "[DocFlows] Node $(node -v)"
 
-if [ ! -d node_modules ]; then
-  echo "[DocFlows] Instalando dependências..."
-  yarn install
-fi
+echo "[DocFlows] Conferindo dependências..."
+yarn install
 
 echo "[DocFlows] Gerando cliente Prisma..."
 yarn prisma generate
+
+echo "[DocFlows] Atualizando o banco..."
+yarn db:update
 
 echo "[DocFlows] Sincronizando schema (aditivo)..."
 yarn prisma db push --skip-generate

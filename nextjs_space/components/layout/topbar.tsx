@@ -32,6 +32,7 @@ export function Topbar({ title, docMeta }: { title?: string; docMeta?: { updated
       coordenacoes: 'Coordenações',
       perfis: 'Perfis e Permissões',
       chamados: 'Configurar chamados',
+      novidades: 'Cadastrar Novidades',
       logs: 'Logs do sistema',
     }
     if (segments[1] && adminLabels[segments[1]]) {
@@ -44,7 +45,7 @@ export function Topbar({ title, docMeta }: { title?: string; docMeta?: { updated
       <Breadcrumb>
         <BreadcrumbList>
           <BreadcrumbItem>
-            <BreadcrumbLink asChild><Link href="/">Início</Link></BreadcrumbLink>
+            <BreadcrumbLink asChild><Link href="/">Novidades</Link></BreadcrumbLink>
           </BreadcrumbItem>
           {crumbs.map((c, i) => (
             <span key={i} className="contents">

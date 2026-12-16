@@ -244,7 +244,46 @@ yarn prisma generate
 
 ---
 
-## 8.1.4 Chamados
+## 8.1.4 Novidades (página inicial e Administração → Cadastrar Novidades)
+
+**Novidades** é a primeira página após o login, para todos os usuários. No topo ficam sempre as boas-vindas com o nome do usuário, a data e a hora. Cada uma das outras partes só aparece se houver algo em vigor:
+
+- **Carrossel** (topo): somente imagens. Avança sozinho e tem setas para ir e voltar.
+- **Novidades em texto** (à esquerda): só o título; ao clicar, abre a descrição formatada.
+- **Cards de notícia** (à direita): título, resumo e capa opcionais, e o destino do clique. Endereços externos abrem em nova aba.
+
+Com espaço, os dois painéis ficam lado a lado com o mesmo tamanho; em telas estreitas, um abaixo do outro. Sem nada em vigor, a página mostra só as boas-vindas e o aviso de que não há novidades.
+
+Em **Cadastrar Novidades**, somente `ADMIN` cria, edita e exclui. A entrada em vigor pode ser imediata ou programada, e a expiração pode ter data e hora ou ser indefinida. Páginas abertas se atualizam em até um minuto.
+
+As imagens (PNG, JPG, GIF ou WebP, até 5 MB) ficam no banco (`announcement_images`) e só abrem para usuários autenticados. As que nenhuma novidade usa são apagadas depois de 24 horas, na próxima gravação.
+
+Em um banco já existente, crie a estrutura com o script aditivo, com o sistema parado. Na pasta `nextjs_space`:
+
+```bash
+yarn prisma db execute --file prisma/novidades.sql --schema prisma/schema.prisma
+yarn prisma generate
+```
+
+---
+
+## 8.1.5 Central de avisos (sininho no topo)
+
+Recados com prioridade: o aviso novo abre no centro da tela do destinatário e fica no sininho até ser confirmado (`Entendi`), encerrado ou vencer o prazo de exibição.
+
+- **Quem envia:** administradores (para todos os logados no momento ou para usuários escolhidos) e usuários com nível **Gestor** ou **Coordenador** no organograma (somente usuários escolhidos do próprio setor). Administradores não recebem avisos. A regra é validada no servidor e relida do banco a cada envio.
+- **Tipos:** Informativo, Atenção, Urgente e Manutenção / Sistema fora (`lib/notices.ts`).
+- **Tela de gestão:** `/avisos` (menu Ferramentas do Usuário → Avisos, só para quem pode enviar): envio, prazo opcional, acompanhamento de quem confirmou e "Encerrar agora".
+- **Banco:** aplicar `prisma/avisos.sql` (aditivo e idempotente) e gerar o cliente. Na pasta `nextjs_space`:
+
+```bash
+yarn prisma db execute --file prisma/avisos.sql --schema prisma/schema.prisma
+yarn prisma generate
+```
+
+---
+
+## 8.1.6 Chamados
 
 Menu **Chamados**. O colaborador vê somente os chamados dele; `ADMIN` vê todos, com notas internas, e forma a equipe de atendimento. A regra vale no servidor (`lib/ticket-service.ts`).
 
@@ -366,6 +405,8 @@ openssl rand -base64 32
 **“Tabela não encontrada no database …”** — a conexão funciona, mas aponta para o database errado (ex.: `postgres` em vez de `Rodoeverton_Homologacao`). Corrija o campo **Database** em **Administração → Integração**. O botão **Testar** acusa databases sem tabelas e lista os demais do servidor.
 
 **“Falha ao consultar o banco externo”** — use **Testar** na tela de Integração; verifique firewall entre o servidor do DocFlows e o banco, e se o usuário tem `SELECT`.
+
+**Depois de um `git pull`** — rode `yarn install` e inicie normalmente. `yarn dev` e `yarn start` aplicam sozinhos todos os `prisma/*.sql` no banco do DocFlows (`scripts/update-db.mjs`); para aplicar sem iniciar, use `yarn db:update`. Em produção, rode também `yarn build`. Todo script novo em `prisma/` deve ser aditivo e poder rodar várias vezes.
 
 **Tela em branco / erro de schema** — rode `yarn prisma db push --skip-generate` dentro de `nextjs_space`.
 
