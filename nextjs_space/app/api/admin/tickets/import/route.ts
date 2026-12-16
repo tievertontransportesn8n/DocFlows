@@ -2,13 +2,10 @@ export const dynamic = 'force-dynamic'
 export const maxDuration = 300
 
 import { NextResponse } from 'next/server'
-import { prisma } from '@/lib/db'
-import { getCurrentUser, audit } from '@/lib/screen-access'
-import { describeQueryError, loadDataSource } from '@/lib/external-db'
-import { importHesk } from '@/lib/hesk-import'
+import { getCurrentUser } from '@/lib/screen-access'
+import { loadDataSource } from '@/lib/external-db'
+import { ImportRunningError, runTicketImport } from '@/lib/ticket-import'
 import { parseId } from '@/lib/ticket-service'
-
-let running = false
 
 /** Traz os chamados do HESK pela conexão escolhida. A origem é apenas lida. */
 export async function POST(req: Request) {
@@ -17,21 +14,12 @@ export async function POST(req: Request) {
   const body = await req.json().catch(() => null)
   const sourceId = parseId(body?.dataSourceId)
   if (!sourceId) return NextResponse.json({ error: 'Escolha a conexão de origem.' }, { status: 400 })
-  if (running) return NextResponse.json({ error: 'Já existe uma importação em andamento.' }, { status: 409 })
 
-  running = true
   try {
-    const cfg = await loadDataSource(sourceId)
-    const result = await importHesk(cfg).catch((e) => { throw describeQueryError(e, cfg) })
-    const info = `${result.created} novo(s), ${result.updated} atualizado(s), ${result.messages} mensagem(ns)`
-    const settings = { lastImportAt: new Date(), lastImportInfo: info }
-    await prisma.ticketSettings.upsert({ where: { id: 1 }, update: settings, create: { id: 1, ...settings } })
-    await audit(user.id, 'IMPORT_TICKETS', 'ticket', null, { name: 'Chamados do HESK', details: info })
-    return NextResponse.json({ ...result, ...settings })
+    return NextResponse.json(await runTicketImport(user.id, await loadDataSource(sourceId)))
   } catch (e: any) {
+    if (e instanceof ImportRunningError) return NextResponse.json({ error: e.message }, { status: 409 })
     console.error('HESK_IMPORT', e?.message)
     return NextResponse.json({ error: `A importação falhou: ${String(e?.message ?? '').slice(0, 300)}` }, { status: 502 })
-  } finally {
-    running = false
   }
 }

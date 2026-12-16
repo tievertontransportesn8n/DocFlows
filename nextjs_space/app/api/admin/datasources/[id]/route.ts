@@ -1,4 +1,5 @@
 export const dynamic = 'force-dynamic'
+export const maxDuration = 300
 
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/db'
@@ -7,6 +8,7 @@ import { getCurrentUser, audit } from '@/lib/screen-access'
 import { listChanges } from '@/lib/audit'
 import { testConnection, toConfig } from '@/lib/external-db'
 import { isDbType } from '@/lib/db-types'
+import { importAfterTest } from '@/lib/ticket-import'
 
 export async function PUT(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const user = await getCurrentUser()
@@ -36,7 +38,8 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
 
   const before = await prisma.dataSource.findUnique({ where: { id: dsId } })
   const saved = await prisma.dataSource.update({ where: { id: dsId }, data })
-  const test = await testConnection(toConfig(saved))
+  const cfg = toConfig(saved)
+  const test = await testConnection(cfg)
   const updated = await prisma.dataSource.update({
     where: { id: dsId },
     data: { lastTestedAt: new Date(), lastTestOk: test.ok, lastTestMsg: test.message.slice(0, 500) },
@@ -58,7 +61,7 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
     ]),
     details: [body.password && 'Senha alterada', before?.authSql !== updated.authSql && 'SQL de login alterado'].filter(Boolean).join('; ') || undefined,
   })
-  return NextResponse.json({ ...updated, test })
+  return NextResponse.json({ ...updated, test: updated.isActive ? await importAfterTest(user.id, cfg, test) : test })
 }
 
 export async function DELETE(_req: Request, { params }: { params: Promise<{ id: string }> }) {

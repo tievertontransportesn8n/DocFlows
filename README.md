@@ -307,7 +307,7 @@ Menu **Chamados**. O colaborador vê somente os chamados dele; `ADMIN` vê todos
   CHAMADOS_EMAIL_EQUIPE=
   CHAMADOS_APP_URL=
   ```
-- **Chamados antigos (HESK)**: sem tela. A rota `POST /api/admin/tickets/import` copia os chamados pela conexão MySQL/MariaDB, sem alterar a origem. Pode ser repetida: traz os novos e não sobrescreve os já alterados no DocFlows. Os arquivos anexados continuam no servidor do HESK; só os nomes são trazidos.
+- **Chamados antigos (HESK)**: ao salvar ou testar a conexão MySQL/MariaDB do HESK em **Administração → Integração**, os chamados são copiados na hora, sem alterar a origem, e o resultado aparece na tela. O banco é reconhecido pela estrutura das tabelas (`lib/ticket-import.ts`). A rota `POST /api/admin/tickets/import` faz o mesmo. Pode ser repetida: traz os novos e não sobrescreve os já alterados no DocFlows. Os arquivos anexados continuam no servidor do HESK; só os nomes são trazidos.
 - **Vínculo**: cada pessoa do sistema antigo é ligada a um usuário pela rota `PATCH /api/admin/tickets/requesters`, também sem tela. Sem vínculo, só administradores veem os chamados dela.
 
 Em um banco já existente, crie a estrutura com o script aditivo. Na pasta `nextjs_space`:

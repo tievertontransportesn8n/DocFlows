@@ -1,10 +1,12 @@
 export const dynamic = 'force-dynamic'
+export const maxDuration = 300
 
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/db'
 import { getCurrentUser, audit } from '@/lib/screen-access'
 import { testConnection, toConfig } from '@/lib/external-db'
 import { isDbType } from '@/lib/db-types'
+import { importAfterTest } from '@/lib/ticket-import'
 
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const user = await getCurrentUser()
@@ -37,5 +39,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   })
 
   await audit(user.id, 'TEST_DATASOURCE', 'data_source', dsId, { name: ds.name, details: result.ok ? 'Conexão bem-sucedida' : 'Falha na conexão' })
-  return NextResponse.json(result)
+  // Com credenciais ainda não salvas é só um teste: não importa nada.
+  const onlySaved = !body || Object.keys(body).length === 0
+  return NextResponse.json(onlySaved && ds.isActive ? await importAfterTest(user.id, saved, result) : result)
 }

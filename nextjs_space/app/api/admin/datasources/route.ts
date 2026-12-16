@@ -1,4 +1,5 @@
 export const dynamic = 'force-dynamic'
+export const maxDuration = 300
 
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/db'
@@ -6,6 +7,7 @@ import { encryptSecret } from '@/lib/crypto'
 import { getCurrentUser, audit } from '@/lib/screen-access'
 import { testConnection } from '@/lib/external-db'
 import { DB_TYPES, isDbType } from '@/lib/db-types'
+import { importAfterTest } from '@/lib/ticket-import'
 
 export async function GET() {
   const user = await getCurrentUser()
@@ -39,7 +41,8 @@ export async function POST(req: Request) {
   if (!isDbType(type)) return NextResponse.json({ error: 'Tipo de banco não suportado.' }, { status: 400 })
 
   const portNum = Number(port) || DB_TYPES[type].port
-  const test = await testConnection({ type, host, port: portNum, database, username, password, ssl: !!ssl })
+  const cfg = { type, host, port: portNum, database, username, password, ssl: !!ssl }
+  const test = await testConnection(cfg)
 
   const created = await prisma.dataSource.create({
     data: {
@@ -61,5 +64,5 @@ export async function POST(req: Request) {
   })
 
   await audit(user.id, 'CREATE_DATASOURCE', 'data_source', created.id, { name: created.name, host: created.host })
-  return NextResponse.json({ ...created, test }, { status: 201 })
+  return NextResponse.json({ ...created, test: await importAfterTest(user.id, cfg, test) }, { status: 201 })
 }
