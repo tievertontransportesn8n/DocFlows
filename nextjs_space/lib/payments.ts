@@ -45,7 +45,10 @@ export const ATTACHMENT_KINDS: Option[] = [
 ]
 export const attachmentKindLabel = (value: string) => ATTACHMENT_KINDS.find((k) => k.value === value)?.label ?? value
 
-export const PAYMENT_LIMITS = { payee: 150, notes: 2000, authorizedBy: 150, comment: 5000, maxAmount: 999_999_999.99 }
+export const PAYMENT_LIMITS = { payee: 150, notes: 2000, authorizedBy: 150, comment: 5000, maxAmount: 999_999_999.99, costCenter: 120 }
+
+/** Chave do centro de custo: "Frota  Joinville" e "frota joinville" são o mesmo cadastro. */
+export const costCenterKey = (name: string) => name.replace(/\s+/g, ' ').trim().toLocaleLowerCase('pt-BR')
 export const PAYMENT_MAX_FILES = 5
 
 const digits = (v: string) => v.replace(/\D/g, '')

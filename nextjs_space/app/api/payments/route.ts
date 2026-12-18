@@ -4,7 +4,7 @@ import { NextResponse } from 'next/server'
 import { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/db'
 import { audit } from '@/lib/audit'
-import { describe, notifyPayment } from '@/lib/payment-alerts'
+import { notifyPayment } from '@/lib/payment-alerts'
 import { cleanLine, cleanText, getPaymentUser, parseId, readUpload, visiblePayments } from '@/lib/payment-service'
 import { MAX_FILE_MB } from '@/lib/tickets'
 import {

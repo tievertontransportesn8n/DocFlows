@@ -3,7 +3,7 @@ export const dynamic = 'force-dynamic'
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/db'
 import { audit, listChanges } from '@/lib/audit'
-import { cleanText, findPayment, getPaymentUser } from '@/lib/payment-service'
+import { cleanText, findPayment, getPaymentUser, parseId } from '@/lib/payment-service'
 import { notifyPayment } from '@/lib/payment-alerts'
 import { CANCELLABLE, CANCELLED_STATUS, isFinal, NEEDS_REASON, PAYMENT_LIMITS, PAYMENT_STATUSES, paymentStatusInfo } from '@/lib/payments'
 
@@ -17,7 +17,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   const found = await findPayment(user, (await params).id)
   if (!found) return notFound()
 
-  const [events, attachments] = await Promise.all([
+  const [events, attachments, costCenter] = await Promise.all([
     prisma.paymentEvent.findMany({
       where: { paymentId: found.id },
       orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
@@ -28,6 +28,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
       orderBy: { id: 'asc' },
       select: { id: true, kind: true, name: true, size: true, mimeType: true, uploadedByName: true, createdAt: true },
     }),
+    found.costCenterId ? prisma.paymentCostCenter.findUnique({ where: { id: found.costCenterId }, select: { id: true, name: true } }) : null,
   ])
   const isRequester = found.requesterId === user.id
   return NextResponse.json({
@@ -37,13 +38,14 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
     isRequester,
     canCancel: isRequester && CANCELLABLE.includes(found.status),
     canComment: user.isAgent || (isRequester && !isFinal(found.status)),
+    costCenter,
     events,
     attachments,
   })
 }
 
 /**
- * action = status (só atendentes), comment (atendente ou solicitante com o pedido em aberto)
+ * action = status ou costCenter (só atendentes), comment (atendente ou solicitante com o pedido em aberto)
  * ou cancel (solicitante, antes de o pedido ser agendado).
  */
 export async function PATCH(req: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -92,6 +94,30 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     await audit(user.id, 'UPDATE_PAYMENT', 'payment', payment.id, {
       name: `#${payment.id}`,
       changes: listChanges([['Situação', paymentStatusInfo(payment.status).label, paymentStatusInfo(CANCELLED_STATUS).label]]),
+    })
+    return NextResponse.json({ ok: true })
+  }
+
+  if (body?.action === 'costCenter') {
+    if (!user.isAgent) return fail('Só a equipe de pagamentos atribui o centro de custo.', 403)
+    const costCenterId = body.costCenterId === null ? null : parseId(body.costCenterId)
+    if (body.costCenterId !== null && !costCenterId) return fail('Escolha o centro de custo.')
+    const next = costCenterId ? await prisma.paymentCostCenter.findUnique({ where: { id: costCenterId }, select: { id: true, name: true } }) : null
+    if (costCenterId && !next) return fail('Centro de custo não encontrado.', 404)
+    if ((next?.id ?? null) === payment.costCenterId) return NextResponse.json({ ok: true })
+    const previous = payment.costCenterId
+      ? await prisma.paymentCostCenter.findUnique({ where: { id: payment.costCenterId }, select: { name: true } })
+      : null
+    await prisma.$transaction([
+      prisma.paymentRequest.update({ where: { id: payment.id }, data: { costCenterId: next?.id ?? null } }),
+      prisma.paymentEvent.create({ data: { ...event, kind: 'COSTCENTER', body: next?.name ?? null } }),
+    ])
+    await notifyPayment(payment, user, next
+      ? `Pagamento #${payment.id}: centro de custo ${next.name} (por ${user.name})`
+      : `Pagamento #${payment.id}: centro de custo removido (por ${user.name})`)
+    await audit(user.id, 'UPDATE_PAYMENT', 'payment', payment.id, {
+      name: `#${payment.id}`,
+      changes: listChanges([['Centro de custo', previous?.name ?? null, next?.name ?? null]]),
     })
     return NextResponse.json({ ok: true })
   }

@@ -89,3 +89,22 @@ CREATE TABLE IF NOT EXISTS "payment_alerts" (
 );
 CREATE INDEX IF NOT EXISTS "payment_alerts_user_id_read_at_idx" ON "payment_alerts"("user_id", "read_at");
 CREATE INDEX IF NOT EXISTS "payment_alerts_payment_id_idx" ON "payment_alerts"("payment_id");
+
+-- Centros de custo, usados só nos pagamentos. Cadastrados pelos atendentes na tela do pedido.
+-- "key" é o nome normalizado (minúsculas, sem espaços repetidos): impede cadastro duplicado.
+CREATE TABLE IF NOT EXISTS "payment_cost_centers" (
+    "id" SERIAL NOT NULL,
+    "name" VARCHAR(120) NOT NULL,
+    "key" VARCHAR(120) NOT NULL,
+    "created_by_id" INTEGER,
+    "created_by_name" VARCHAR(255) NOT NULL,
+    "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT "payment_cost_centers_pkey" PRIMARY KEY ("id")
+);
+CREATE UNIQUE INDEX IF NOT EXISTS "payment_cost_centers_key_key" ON "payment_cost_centers"("key");
+
+ALTER TABLE "payment_requests" ADD COLUMN IF NOT EXISTS "cost_center_id" INTEGER;
+DO $$ BEGIN
+  ALTER TABLE "payment_requests" ADD CONSTRAINT "payment_requests_cost_center_id_fkey" FOREIGN KEY ("cost_center_id") REFERENCES "payment_cost_centers"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+CREATE INDEX IF NOT EXISTS "payment_requests_cost_center_id_idx" ON "payment_requests"("cost_center_id");

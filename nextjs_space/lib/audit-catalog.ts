@@ -99,6 +99,7 @@ export const LOG_ACTIONS: Record<string, ActionInfo> = {
   COMMENT_PAYMENT: { label: 'Comentou pedido de pagamento', kind: 'create', screen: 'pagamentos' },
   ATTACH_PAYMENT: { label: 'Anexou arquivo a pagamento', kind: 'create', screen: 'pagamentos' },
   UPDATE_PAYMENT_AGENTS: { label: 'Alterou atendentes de pagamentos', kind: 'update', screen: 'pagamentos' },
+  CREATE_PAYMENT_COST_CENTER: { label: 'Cadastrou centro de custo', kind: 'create', screen: 'pagamentos' },
   CREATE_REPORT: { label: 'Criou relatório', kind: 'create', screen: 'relatorios' },
   UPDATE_REPORT: { label: 'Alterou relatório ou liberação', kind: 'update', screen: 'relatorios' },
   DELETE_REPORT: { label: 'Excluiu relatório', kind: 'delete', screen: 'relatorios' },

@@ -649,6 +649,20 @@ model ReportSnapshot {
   @@map("report_snapshots")
 }
 
+/// Centro de custo, usado só nos pagamentos. Cadastrado pelos atendentes na tela do pedido.
+model PaymentCostCenter {
+  id            Int              @id @default(autoincrement())
+  name          String           @db.VarChar(120)
+  /// Nome normalizado (minúsculas, sem espaços repetidos): impede cadastro duplicado
+  key           String           @unique @db.VarChar(120)
+  createdById   Int?             @map("created_by_id")
+  createdByName String           @map("created_by_name") @db.VarChar(255)
+  createdAt     DateTime         @default(now()) @map("created_at")
+  payments      PaymentRequest[]
+
+  @@map("payment_cost_centers")
+}
+
 /// Atendente dos pedidos de pagamento (ver prisma/pagamentos.sql). Escolhido pelo administrador.
 model PaymentAgent {
   userId    Int      @id @map("user_id")
@@ -684,6 +698,9 @@ model PaymentRequest {
   createdAt     DateTime            @default(now()) @map("created_at")
   updatedAt     DateTime            @default(now()) @updatedAt @map("updated_at")
   finishedAt    DateTime?           @map("finished_at")
+  /// Atribuído pelo atendente (ver PaymentCostCenter)
+  costCenterId  Int?                @map("cost_center_id")
+  costCenter    PaymentCostCenter?  @relation(fields: [costCenterId], references: [id], onDelete: SetNull)
   requester     User                @relation("PaymentRequester", fields: [requesterId], references: [id])
   handler       User?               @relation("PaymentHandler", fields: [handlerId], references: [id], onDelete: SetNull)
   events        PaymentEvent[]
@@ -692,6 +709,7 @@ model PaymentRequest {
 
   @@index([requesterId, createdAt(sort: Desc)])
   @@index([status, createdAt(sort: Desc)])
+  @@index([costCenterId])
   @@map("payment_requests")
 }
 
@@ -699,7 +717,7 @@ model PaymentRequest {
 model PaymentEvent {
   id         Int            @id @default(autoincrement())
   paymentId  Int            @map("payment_id")
-  /// CREATED, STATUS ou COMMENT
+  /// CREATED, STATUS, COMMENT ou COSTCENTER
   kind       String         @db.VarChar(10)
   status     String?        @db.VarChar(30)
   body       String?        @db.Text
