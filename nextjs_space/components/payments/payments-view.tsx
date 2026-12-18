@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { ArrowDown, ArrowUp, ArrowUpDown, Banknote, ChevronLeft, ChevronRight, FileCheck2, FileX2, Inbox, Plus, Search } from 'lucide-react'
 import { Topbar } from '@/components/layout/topbar'
+import { useTicketAlerts } from '@/components/tickets/ticket-alerts-provider'
 import { Amount, api, PaymentDate, PaymentStatusPill } from '@/components/payments/payment-ui'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
@@ -51,6 +52,10 @@ export function PaymentsView({ isAgent }: { isAgent: boolean }) {
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
   const request = useRef(0)
+  const reload = useRef<() => void>(() => {})
+  // Avisos de pagamento no sininho: quando chega um novo, a lista se atualiza na hora.
+  const { pending: alerts } = useTicketAlerts()
+  const alertKey = alerts.filter((a) => a.source === 'payment').map((a) => a.id).join()
 
   const apply = (patch: Partial<typeof START>) => setFilters((f) => ({ ...f, page: 1, ...patch }))
 
@@ -75,9 +80,15 @@ export function PaymentsView({ isAgent }: { isAgent: boolean }) {
     }
     setLoading(true)
     load()
-    const timer = setInterval(load, 60_000)
-    return () => { clearInterval(timer); request.current++ }
+    reload.current = load
+    // Pedidos novos aparecem sem trocar de aba: consulta a cada 15 s e ao voltar para a aba do navegador.
+    const refresh = () => { if (!document.hidden) load() }
+    const timer = setInterval(refresh, 15_000)
+    document.addEventListener('visibilitychange', refresh)
+    return () => { clearInterval(timer); document.removeEventListener('visibilitychange', refresh); request.current++ }
   }, [filters])
+
+  useEffect(() => { if (alertKey) reload.current() }, [alertKey])
 
   const count = (statuses: string[]) => statuses.reduce((sum, s) => sum + (data?.byStatus[s] ?? 0), 0)
   const cards = [
