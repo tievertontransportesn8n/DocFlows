@@ -10,7 +10,7 @@ export type Person = { username: string; name: string; email: string | null }
 
 const text = (v: unknown) => (v === null || v === undefined ? '' : String(v).trim())
 
-/** Usuários do DocFlows somados aos da origem externa, sem repetir o login. */
+/** Usuários da EVA somados aos da origem externa, sem repetir o login. */
 export async function listPeople(): Promise<{ people: Person[]; warning: string | null }> {
   const people = new Map<string, Person>()
   let warning: string | null = null
@@ -23,7 +23,7 @@ export async function listPeople(): Promise<{ people: Person[]; warning: string 
     }
   } catch (e: any) {
     console.error('PEOPLE_DIRECTORY', e?.message)
-    warning = 'O banco externo de usuários não respondeu. Aparecem só os usuários já cadastrados no DocFlows.'
+    warning = 'O banco externo de usuários não respondeu. Aparecem só os usuários já cadastrados na EVA.'
   }
   const local = await prisma.user.findMany({ where: { username: { not: null } }, select: { username: true, name: true } })
   for (const u of local) people.set(u.username!, { username: u.username!, name: u.name, email: people.get(u.username!)?.email ?? null })
@@ -31,7 +31,7 @@ export async function listPeople(): Promise<{ people: Person[]; warning: string 
 }
 
 /**
- * Devolve o usuário do DocFlows para o login informado. Quem só existe na origem
+ * Devolve o usuário da EVA para o login informado. Quem só existe na origem
  * externa é carregado aqui, como no primeiro login: a senha continua na origem.
  */
 export async function ensureLocalUser(rawUsername: string, adminId: number) {

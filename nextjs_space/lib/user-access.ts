@@ -26,7 +26,7 @@ function optionalId(value: unknown): number | null {
   return Number.isSafeInteger(n) && n > 0 ? n : null
 }
 
-/** Valida os dados de acesso gravados na base do DocFlows. Lança Error com mensagem para a tela. */
+/** Valida os dados de acesso gravados na base da EVA. Lança Error com mensagem para a tela. */
 export async function parseUserAccess(body: Record<string, unknown>): Promise<UserAccessData> {
   const name = String(body.name ?? '').trim().slice(0, 150)
   if (!name) throw new Error('Informe o nome.')

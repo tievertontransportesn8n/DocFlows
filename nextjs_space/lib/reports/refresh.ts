@@ -2,7 +2,7 @@
  * Limite de consultas, cópia dos dados e atualização automática dos relatórios com banco. Somente servidor.
  *
  * Regras:
- *  - Quem abre o relatório lê a cópia (snapshot) guardada no DocFlows: não consulta o banco.
+ *  - Quem abre o relatório lê a cópia (snapshot) guardada na EVA: não consulta o banco.
  *  - O banco só é consultado ao atualizar (botão) ou em período ainda sem cópia, e cada consulta conta no limite do dia.
  *  - Os horários automáticos têm vaga reservada: consultas manuais não tiram o lugar delas.
  *  - O dia vira à meia-noite de Brasília.
@@ -127,7 +127,7 @@ export async function refreshSnapshot(
         update: data,
       })
       await prisma.reportRun.update({ where: { id: runRow.id }, data: { rowCount: rows.length } })
-      // Cópias antigas saem para o banco do DocFlows não crescer sem limite
+      // Cópias antigas saem para o banco da EVA não crescer sem limite
       await prisma.reportSnapshot.deleteMany({ where: { reportId: report.id, fetchedAt: { lt: new Date(Date.now() - KEEP_DAYS * DAY_MS) } } })
       return snapshot
     } catch (e: any) {

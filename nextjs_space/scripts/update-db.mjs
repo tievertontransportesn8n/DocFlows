@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Atualiza o banco do DocFlows antes de iniciar: aplica todos os prisma/*.sql.
+ * Atualiza o banco da EVA antes de iniciar: aplica todos os prisma/*.sql.
  * Os scripts devem ser aditivos e idempotentes (IF NOT EXISTS), pois rodam a cada início.
  * Cada arquivo roda em uma transação: se falhar, nada dele fica pela metade.
  */
@@ -12,11 +12,11 @@ import pg from 'pg'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 dotenv.config({ path: join(root, '.env') })
-const log = (text) => console.log(`[DocFlows] ${text}`)
+const log = (text) => console.log(`[EVA] ${text}`)
 const LOCK = 727274
 
 function fail(text) {
-  console.error(`[DocFlows] ${text}`)
+  console.error(`[EVA] ${text}`)
   process.exit(1)
 }
 
@@ -27,7 +27,7 @@ const client = new pg.Client({ connectionString: process.env.DATABASE_URL, conne
 try {
   await client.connect()
 } catch (e) {
-  fail(`Não foi possível conectar ao banco do DocFlows: ${e.message || e.code}`)
+  fail(`Não foi possível conectar ao banco da EVA: ${e.message || e.code}`)
 }
 
 let current = ''

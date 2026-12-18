@@ -1,7 +1,7 @@
 'use client'
 
 /**
- * Tabela padrão dos relatórios do DocFlows. Todo relatório novo deve usá-la:
+ * Tabela padrão dos relatórios da EVA. Todo relatório novo deve usá-la:
  *  - o usuário move as colunas (arrastando ou com Alt + setas) e a ordem fica salva no navegador;
  *  - o cabeçalho fica fixo enquanto a tabela rola;
  *  - cada coluna ordena (clique no título) e pesquisa (campo logo abaixo do título);

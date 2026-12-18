@@ -18,7 +18,7 @@ export async function GET() {
   return NextResponse.json(await prisma.user.findMany({ orderBy: { name: 'asc' }, select: publicFields }))
 }
 
-/** Cria um usuário no banco interno do DocFlows. */
+/** Cria um usuário no banco interno da EVA. */
 export async function POST(req: NextRequest) {
   const current = await getCurrentUser()
   if (!current?.isAdmin) return NextResponse.json({ error: 'Sem permissão' }, { status: 403 })

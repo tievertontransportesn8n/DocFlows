@@ -11,7 +11,7 @@ import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 
-/** Usuários gravados na base do DocFlows. */
+/** Usuários gravados na base da EVA. */
 export function InternalUsersTable({ users, sourceEmails, onEdit }: {
   users: LocalUser[]
   /** E-mails do banco externo, por usuário: usados enquanto a pessoa não cadastra o dela. */
@@ -30,7 +30,7 @@ export function InternalUsersTable({ users, sourceEmails, onEdit }: {
       <CardHeader className="pb-3">
         <div className="relative">
           <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <Input placeholder="Buscar no DocFlows…" aria-label="Buscar no DocFlows" value={search} onChange={(e) => setSearch(e.target.value)} className="pl-10" />
+          <Input placeholder="Buscar na EVA…" aria-label="Buscar na EVA" value={search} onChange={(e) => setSearch(e.target.value)} className="pl-10" />
         </div>
       </CardHeader>
       <CardContent className="overflow-x-auto p-0">

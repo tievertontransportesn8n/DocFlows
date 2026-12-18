@@ -7,7 +7,7 @@ import { getCurrentUser, audit } from '@/lib/screen-access'
 import { assertNotSelfLockout, parseUserAccess, USERNAME_PATTERN } from '@/lib/user-access'
 import { userAuditInclude, userChanges } from '@/lib/user-audit'
 
-/** Edita um usuário do banco interno do DocFlows. */
+/** Edita um usuário do banco interno da EVA. */
 export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const current = await getCurrentUser()
   if (!current?.isAdmin) return NextResponse.json({ error: 'Sem permissão' }, { status: 403 })

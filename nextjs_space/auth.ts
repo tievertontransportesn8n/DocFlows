@@ -32,9 +32,9 @@ function accessClaims(user: any) {
 }
 
 /**
- * Espelha no DocFlows um usuário validado na tabela do banco externo, para que
+ * Espelha na EVA um usuário validado na tabela do banco externo, para que
  * sessão, RBAC e filtro de setor continuem funcionando normalmente.
- * A senha externa nunca é copiada; quem foi desativado no DocFlows continua bloqueado.
+ * A senha externa nunca é copiada; quem foi desativado na EVA continua bloqueado.
  */
 async function syncExternalUser(identity: ExternalIdentity, login: string) {
   const username = (identity.username ?? login).trim().toLowerCase().slice(0, 60)
@@ -46,7 +46,7 @@ async function syncExternalUser(identity: ExternalIdentity, login: string) {
   const existing = await prisma.user.findUnique({ where: { username }, include: userInclude })
 
   if (existing) {
-    // Cadastro já carregado: o que foi editado no DocFlows prevalece sobre a origem.
+    // Cadastro já carregado: o que foi editado na EVA prevalece sobre a origem.
     return existing.isActive ? existing : null
   }
 

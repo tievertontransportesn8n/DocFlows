@@ -34,7 +34,7 @@ const find = (list: Option[], value: string): Option =>
 export const statusInfo = (value: string) => find(TICKET_STATUSES, value)
 export const priorityInfo = (value: string) => find(TICKET_PRIORITIES, value)
 
-/** Setores oferecidos na conversa, além dos cadastrados no DocFlows. */
+/** Setores oferecidos na conversa, além dos cadastrados na EVA. */
 export const TICKET_SECTORS = [
   'Acerto de Contas', 'Comercial', 'Direção', 'Expedição', 'Faturamento', 'Filiais', 'Financeiro', 'Fiscal',
   'Frota', 'Logística', 'Manutenção', 'Marketing', 'Qualidade', 'RH', 'TI',

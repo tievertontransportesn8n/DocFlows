@@ -12,15 +12,15 @@ const jetbrainsMono = JetBrains_Mono({ subsets: ['latin'], variable: '--font-mon
 
 export const metadata = {
   metadataBase: new URL(process.env.NEXTAUTH_URL || 'http://localhost:3000'),
-  title: 'DocFlows — Rodoeverton Transportes',
+  title: 'ᕮᐯᗩ — Rodoeverton Transportes',
   description: 'Central de documentação corporativa da Rodoeverton: projetos, regras de negócio, automações, Power BI, infraestrutura, POPs e organograma.',
   icons: {
-    icon: '/rodoeverton-icon.png',
-    shortcut: '/rodoeverton-icon.png',
-    apple: '/rodoeverton-icon.png',
+    icon: '/eva-logo.png',
+    shortcut: '/eva-logo.png',
+    apple: '/eva-logo.png',
   },
   openGraph: {
-    title: 'DocFlows — Rodoeverton Transportes',
+    title: 'ᕮᐯᗩ — Rodoeverton Transportes',
     description: 'Documentação técnica e operacional centralizada.',
     images: [{ url: '/og-image.png', width: 1200, height: 630 }],
   },

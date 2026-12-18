@@ -32,7 +32,7 @@ export type RoleOption = { id: number; name: string; label: string }
 export type SectorOption = { id: number; name: string }
 export type CoordOption = { id: number; name: string; sectorId: number }
 
-/** external: linha do banco integrado; internal: usuário do DocFlows; create: novo usuário interno. */
+/** external: linha do banco integrado; internal: usuário da EVA; create: novo usuário interno. */
 export type EditTarget =
   | { mode: 'external'; username: string; name: string; local: LocalUser | null }
   | { mode: 'internal'; local: LocalUser }
@@ -108,8 +108,8 @@ export function UserEditDialog({ target, roles, sectors, coords, onClose, onSave
           <DialogTitle>{target.mode === 'create' ? 'Adicionar usuário' : 'Editar usuário'}</DialogTitle>
           <DialogDescription>
             {target.mode === 'external'
-              ? 'As alterações são gravadas somente no DocFlows. O banco de origem não é alterado, e a senha continua sendo a dele.'
-              : 'Usuário do banco interno do DocFlows.'}
+              ? 'As alterações são gravadas somente na EVA. O banco de origem não é alterado, e a senha continua sendo a dele.'
+              : 'Usuário do banco interno da EVA.'}
           </DialogDescription>
         </DialogHeader>
         <div className="grid gap-4">
@@ -197,7 +197,7 @@ export function UserEditDialog({ target, roles, sectors, coords, onClose, onSave
           <div className="flex items-center justify-between rounded-md border px-3 py-2">
             <div>
               <Label htmlFor="ue-active">{form.isActive ? 'Ativo' : 'Inativo'}</Label>
-              <p className="text-xs text-muted-foreground">Usuário inativo não entra no DocFlows.</p>
+              <p className="text-xs text-muted-foreground">Usuário inativo não entra na EVA.</p>
             </div>
             <Switch id="ue-active" checked={form.isActive} onCheckedChange={(v) => set({ isActive: v })} />
           </div>

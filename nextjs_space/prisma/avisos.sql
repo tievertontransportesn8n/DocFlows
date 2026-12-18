@@ -1,4 +1,4 @@
--- Central de Avisos: estrutura no banco de metadados do DocFlows.
+-- Central de Avisos: estrutura no banco de metadados da EVA.
 -- Idempotente e apenas aditivo. Na pasta nextjs_space:
 --   yarn prisma db execute --file prisma/avisos.sql --schema prisma/schema.prisma
 --   yarn prisma generate

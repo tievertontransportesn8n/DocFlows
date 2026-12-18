@@ -60,7 +60,7 @@ async function readSource(cfg: DataSourceConfig) {
 export type ImportResult = { created: number; updated: number; messages: number; requesters: number }
 
 /**
- * Copia os chamados do HESK para o DocFlows. Só lê a origem e pode ser repetida:
+ * Copia os chamados do HESK para a EVA. Só lê a origem e pode ser repetida:
  * traz o que é novo e atualiza os chamados ainda não alterados aqui.
  * Não envia e-mails.
  */

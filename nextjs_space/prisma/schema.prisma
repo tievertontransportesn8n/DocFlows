@@ -451,7 +451,7 @@ model Ticket {
   categoryId      Int?      @map("category_id")
   subjectId       Int?      @map("subject_id")
   sectorName      String?   @map("sector_name") @db.VarChar(200)
-  /// Dono do chamado no DocFlows. Nulo = chamado antigo ainda sem vínculo.
+  /// Dono do chamado na EVA. Nulo = chamado antigo ainda sem vínculo.
   requesterId     Int?      @map("requester_id")
   requesterName   String    @map("requester_name") @db.VarChar(255)
   /// Para onde vão os avisos deste chamado.

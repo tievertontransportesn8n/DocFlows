@@ -9,7 +9,7 @@ import { assertNotSelfLockout, parseUserAccess } from '@/lib/user-access'
 import { userAuditInclude, userChanges, userSummary } from '@/lib/user-audit'
 
 /**
- * Carrega/edita no DocFlows um usuário vindo do banco externo (chave: username).
+ * Carrega/edita na EVA um usuário vindo do banco externo (chave: username).
  * Grava somente na tabela local `users`; o banco de origem nunca é alterado.
  */
 export async function PUT(req: Request) {

@@ -38,7 +38,7 @@ export function RemindersView() {
         </div>
         <div className="flex-1">
           <h1 className="font-display text-2xl font-semibold">Lembretes</h1>
-          <p className="text-sm text-muted-foreground">Avisos com som e pop-up enquanto o DocFlows estiver aberto.</p>
+          <p className="text-sm text-muted-foreground">Avisos com som e pop-up enquanto a EVA estiver aberta.</p>
         </div>
         <SoundSettings />
         <Button onClick={r.openNew} className="gap-2"><Plus className="h-4 w-4" /> Novo lembrete</Button>

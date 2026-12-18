@@ -1,4 +1,4 @@
-# DocFlows
+# EVA
 
 Central de documentação corporativa e **visualização de dados do seu banco existente**, orientada a metadados. Você cria telas e mapeia campos por SQL, sem alterar o banco de origem.
 
@@ -134,7 +134,7 @@ O login é feito por **usuário + senha**. O administrador define perfil e setor
 4. Clique em **Salvar e testar** — a conexão é validada na hora.
 5. Use **Testar** a qualquer momento para revalidar.
 
-> Recomendado: crie no seu banco um usuário **somente leitura** para o DocFlows.
+> Recomendado: crie no seu banco um usuário **somente leitura** para a EVA.
 > ```sql
 > CREATE USER docflows_ro WITH PASSWORD 'senha_forte';
 > GRANT CONNECT ON DATABASE producao TO docflows_ro;
@@ -202,7 +202,7 @@ A aba **Administração → Usuários** não usa telas: ela executa um `SELECT` 
 5. Clique no cabeçalho de uma coluna e pressione `F2` (ou `Ctrl+F4`) para ajustar **rótulo**, **chave**, **SQL do campo**, **tipo**, **ordem** e visibilidade.
 6. Clique em **Editar** na linha para definir **nome**, **cargo**, **setor**, **coordenação**, **perfil**, **nível**, **status** e **o que o usuário pode usar**.
 
-O banco externo serve apenas como carga de dados e **nunca é alterado**. Depois de carregado, o cadastro editado no DocFlows prevalece sobre a origem.
+O banco externo serve apenas como carga de dados e **nunca é alterado**. Depois de carregado, o cadastro editado na EVA prevalece sobre a origem.
 
 Como funciona a gravação: todos os dados da edição são gravados na tabela local `users`, usando somente o **usuário** da linha como chave (o e-mail é apenas exibido). Se o usuário ainda não existir localmente, ele é criado. Por isso o `SELECT` precisa devolver uma coluna de usuário (`username`, `usuario` ou `login`).
 
@@ -213,7 +213,7 @@ A consulta é somente leitura (`SELECT`/`WITH`), com limite de 500 linhas e time
 No topo da aba **Administração → Usuários** há um seletor:
 
 - **Banco externo (Integração)**: usuários lidos do banco integrado.
-- **Banco interno (DocFlows)**: usuários gravados no DocFlows, criados manualmente ou já carregados do banco externo. Aqui ficam o botão **Adicionar usuário** e a troca de senha local.
+- **Banco interno (EVA)**: usuários gravados na EVA, criados manualmente ou já carregados do banco externo. Aqui ficam o botão **Adicionar usuário** e a troca de senha local.
 
 Usuário é obrigatório e único (3 a 60 caracteres); senha com mínimo de 6, gravada em bcrypt. Rotas: `GET/POST /api/users` e `PUT /api/users/[id]` (somente ADMIN, com auditoria).
 
@@ -287,7 +287,7 @@ yarn prisma generate
 
 Menu **Chamados**. O colaborador vê somente os chamados dele; `ADMIN` vê todos, com notas internas, e forma a equipe de atendimento. A regra vale no servidor (`lib/ticket-service.ts`).
 
-- **Abrir chamado**: conversa guiada, sem IA, que pede a descrição do problema e o impacto. O **assunto** é montado por regra (`lib/ticket-title.ts`), que reconhece o equipamento, sistema ou documento e o problema ou pedido e escreve uma frase nova, como "Impressora do Faturamento não imprime" ou "Instalação de VPN". Quando não reconhece, a conversa pergunta o assunto. Ele também pode ser trocado na revisão. Para ensinar termos novos, inclua-os nas listas desse arquivo. O impacto define a prioridade inicial, visível só para administradores, e o texto sugere a categoria. O setor vem do cadastro do usuário no DocFlows e só é perguntado a quem não o tem. Sem anexo, pede confirmação antes de enviar.
+- **Abrir chamado**: conversa guiada, sem IA, que pede a descrição do problema e o impacto. O **assunto** é montado por regra (`lib/ticket-title.ts`), que reconhece o equipamento, sistema ou documento e o problema ou pedido e escreve uma frase nova, como "Impressora do Faturamento não imprime" ou "Instalação de VPN". Quando não reconhece, a conversa pergunta o assunto. Ele também pode ser trocado na revisão. Para ensinar termos novos, inclua-os nas listas desse arquivo. O impacto define a prioridade inicial, visível só para administradores, e o texto sugere a categoria. O setor vem do cadastro do usuário na EVA e só é perguntado a quem não o tem. Sem anexo, pede confirmação antes de enviar.
 - **Categorias e assuntos**: em **Administração → Configurar chamados**. São as opções oferecidas na abertura; o assunto é opcional e pertence a uma categoria.
 - **Resumo**: montado por regra (`summarize` em `lib/tickets.ts`): tira a saudação e mantém as primeiras frases. Aparece na revisão e no topo do chamado, junto com o relato completo.
 - **E-mail**: fica só no cadastro, em **Administração → Usuários** (`users.email`). Não é pedido ao entrar nem na abertura do chamado.
@@ -297,7 +297,7 @@ Menu **Chamados**. O colaborador vê somente os chamados dele; `ADMIN` vê todos
 - **Histórico de mudanças**: situação, prioridade, categoria e responsável ficam nos Logs do sistema e não aparecem na conversa.
 - **Avisos no sininho**: com o som escolhido nos Lembretes (o botão de silenciar também vale aqui). O dono do chamado é avisado quando a equipe responde ou muda a situação; os administradores, somente quando um chamado é aberto. Clicar abre o chamado. Notas, prioridade, categoria e responsável não geram aviso. Ficam em `ticket_alerts` (`lib/ticket-alerts.ts`) e são consultados a cada 15 segundos.
 - **Sem aviso por e-mail**: chamados e pagamentos avisam só pelo sininho.
-- **Chamados antigos (HESK)**: ao salvar ou testar a conexão MySQL/MariaDB do HESK em **Administração → Integração**, os chamados são copiados na hora, sem alterar a origem, e o resultado aparece na tela. O banco é reconhecido pela estrutura das tabelas (`lib/ticket-import.ts`). A rota `POST /api/admin/tickets/import` faz o mesmo. Pode ser repetida: traz os novos e não sobrescreve os já alterados no DocFlows. Os arquivos anexados continuam no servidor do HESK; só os nomes são trazidos.
+- **Chamados antigos (HESK)**: ao salvar ou testar a conexão MySQL/MariaDB do HESK em **Administração → Integração**, os chamados são copiados na hora, sem alterar a origem, e o resultado aparece na tela. O banco é reconhecido pela estrutura das tabelas (`lib/ticket-import.ts`). A rota `POST /api/admin/tickets/import` faz o mesmo. Pode ser repetida: traz os novos e não sobrescreve os já alterados na EVA. Os arquivos anexados continuam no servidor do HESK; só os nomes são trazidos.
 - **Vínculo**: cada pessoa do sistema antigo é ligada a um usuário pela rota `PATCH /api/admin/tickets/requesters`, também sem tela. Sem vínculo, só administradores veem os chamados dela.
 
 Em um banco já existente, crie a estrutura com o script aditivo. Na pasta `nextjs_space`:
@@ -323,7 +323,7 @@ yarn prisma generate
    ```
 4. Salve. O login tenta primeiro a tabela local e, se não encontrar, valida no banco externo.
 
-Regras: a senha precisa estar em **MD5 hexadecimal** (formato de `appusu.senhausa`) ou **bcrypt**; senhas em texto puro são recusadas. A senha externa nunca é copiada para o DocFlows, e usuários inativados no DocFlows continuam bloqueados mesmo com a senha certa. Colunas aceitas: `password_hash` (ou `senha`/`password`), `username` (ou `usuario`/`login`), `name` (ou `nome`) e `role` (ou `perfil`) — `ADMIN` concede administração, qualquer outro valor entra como `LEITOR`. O usuário validado é espelhado na tabela local para a sessão e o filtro de setor funcionarem.
+Regras: a senha precisa estar em **MD5 hexadecimal** (formato de `appusu.senhausa`) ou **bcrypt**; senhas em texto puro são recusadas. A senha externa nunca é copiada para a EVA, e usuários inativados na EVA continuam bloqueados mesmo com a senha certa. Colunas aceitas: `password_hash` (ou `senha`/`password`), `username` (ou `usuario`/`login`), `name` (ou `nome`) e `role` (ou `perfil`) — `ADMIN` concede administração, qualquer outro valor entra como `LEITOR`. O usuário validado é espelhado na tabela local para a sessão e o filtro de setor funcionarem.
 
 ---
 
@@ -358,7 +358,7 @@ O filtro de setor é aplicado **no servidor**, dentro da consulta SQL — não d
 
 | Variável | Descrição |
 |---|---|
-| `DATABASE_URL` | Banco de metadados do DocFlows |
+| `DATABASE_URL` | Banco de metadados da EVA |
 | `AUTH_SECRET` / `NEXTAUTH_SECRET` | Assinatura da sessão |
 | `DOCFLOWS_SECRET` | Chave de cifra das credenciais externas |
 | `HOST` | Interface de escuta (padrão `0.0.0.0`) |
@@ -394,9 +394,9 @@ openssl rand -base64 32
 
 **“Tabela não encontrada no database …”** — a conexão funciona, mas aponta para o database errado (ex.: `postgres` em vez de `Rodoeverton_Homologacao`). Corrija o campo **Database** em **Administração → Integração**. O botão **Testar** acusa databases sem tabelas e lista os demais do servidor.
 
-**“Falha ao consultar o banco externo”** — use **Testar** na tela de Integração; verifique firewall entre o servidor do DocFlows e o banco, e se o usuário tem `SELECT`.
+**“Falha ao consultar o banco externo”** — use **Testar** na tela de Integração; verifique firewall entre o servidor da EVA e o banco, e se o usuário tem `SELECT`.
 
-**Depois de um `git pull`** — rode `yarn install` e inicie normalmente. `yarn dev` e `yarn start` aplicam sozinhos todos os `prisma/*.sql` no banco do DocFlows (`scripts/update-db.mjs`); para aplicar sem iniciar, use `yarn db:update`. Em produção, rode também `yarn build`. Todo script novo em `prisma/` deve ser aditivo e poder rodar várias vezes.
+**Depois de um `git pull`** — rode `yarn install` e inicie normalmente. `yarn dev` e `yarn start` aplicam sozinhos todos os `prisma/*.sql` no banco da EVA (`scripts/update-db.mjs`); para aplicar sem iniciar, use `yarn db:update`. Em produção, rode também `yarn build`. Todo script novo em `prisma/` deve ser aditivo e poder rodar várias vezes.
 
 **Tela em branco / erro de schema** — rode `yarn prisma db push --skip-generate` dentro de `nextjs_space`.
 

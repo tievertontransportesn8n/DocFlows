@@ -10,7 +10,7 @@ export class ImportRunningError extends Error {
 // No globalThis: cada rota pode carregar a própria cópia deste módulo.
 const state = globalThis as unknown as { ticketImportRunning?: boolean }
 
-/** Copia os chamados do HESK para o DocFlows e registra o resultado. A origem é apenas lida. */
+/** Copia os chamados do HESK para a EVA e registra o resultado. A origem é apenas lida. */
 export async function runTicketImport(userId: number, cfg: DataSourceConfig) {
   if (state.ticketImportRunning) throw new ImportRunningError()
   state.ticketImportRunning = true

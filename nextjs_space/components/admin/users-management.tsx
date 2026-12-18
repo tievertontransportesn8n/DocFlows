@@ -314,7 +314,7 @@ export function UsersManagement() {
                 <Users className="h-6 w-6 text-primary" /> Gestão de Usuários
               </h1>
               <p className="text-muted-foreground text-sm">
-                {source === 'internal' ? `${localUsers.length} usuário(s) no DocFlows` : loading ? 'Consultando o banco…' : `${filtered.length} usuário(s) na origem de dados`}
+                {source === 'internal' ? `${localUsers.length} usuário(s) na EVA` : loading ? 'Consultando o banco…' : `${filtered.length} usuário(s) na origem de dados`}
               </p>
             </div>
             <div className="flex items-center gap-2">
@@ -339,13 +339,13 @@ export function UsersManagement() {
           <Tabs value={source} onValueChange={(v) => setSource(v as 'external' | 'internal')}>
             <TabsList>
               <TabsTrigger value="external">Banco externo (Integração)</TabsTrigger>
-              <TabsTrigger value="internal">Banco interno (DocFlows)</TabsTrigger>
+              <TabsTrigger value="internal">Banco interno (EVA)</TabsTrigger>
             </TabsList>
           </Tabs>
           <p className="text-xs text-muted-foreground">
             {source === 'external'
-              ? 'Usuários lidos do banco integrado, que nunca é alterado. Ao editar, o cadastro é carregado para o DocFlows.'
-              : 'Usuários gravados no DocFlows: os criados aqui e os já carregados do banco externo.'}
+              ? 'Usuários lidos do banco integrado, que nunca é alterado. Ao editar, o cadastro é carregado para a EVA.'
+              : 'Usuários gravados na EVA: os criados aqui e os já carregados do banco externo.'}
           </p>
         </div>
 
@@ -528,7 +528,7 @@ export function UsersManagement() {
         </FadeIn>
 
         <p className="text-xs text-muted-foreground">
-          {filtered.length} registro(s) · {visibleFields.length} coluna(s) visível(is). Perfil, setor e status são gravados na base do DocFlows.
+          {filtered.length} registro(s) · {visibleFields.length} coluna(s) visível(is). Perfil, setor e status são gravados na base da EVA.
         </p>
         </>}
 

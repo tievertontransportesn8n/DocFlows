@@ -1,4 +1,4 @@
--- Logs do sistema: estrutura no banco de metadados do DocFlows.
+-- Logs do sistema: estrutura no banco de metadados da EVA.
 -- Idempotente e apenas aditivo. Na pasta nextjs_space:
 --   yarn prisma db execute --file prisma/logs-sistema.sql --schema prisma/schema.prisma
 

@@ -1,4 +1,4 @@
--- Chamados e tipo de banco das conexões: estrutura no banco de metadados do DocFlows.
+-- Chamados e tipo de banco das conexões: estrutura no banco de metadados da EVA.
 -- Idempotente e apenas aditivo. Na pasta nextjs_space:
 --   yarn prisma db execute --file prisma/chamados.sql --schema prisma/schema.prisma
 
