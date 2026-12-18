@@ -92,6 +92,7 @@ export const LOG_ACTIONS: Record<string, ActionInfo> = {
   UPDATE_ANNOUNCEMENT: { label: 'Alterou novidade', kind: 'update', screen: 'novidades' },
   DELETE_ANNOUNCEMENT: { label: 'Excluiu novidade', kind: 'delete', screen: 'novidades' },
 
+  VIEW_REPORT: { label: 'Abriu relatório', kind: 'access', screen: 'relatorios' },
   CREATE_REPORT: { label: 'Criou relatório', kind: 'create', screen: 'relatorios' },
   UPDATE_REPORT: { label: 'Alterou relatório ou liberação', kind: 'update', screen: 'relatorios' },
   DELETE_REPORT: { label: 'Excluiu relatório', kind: 'delete', screen: 'relatorios' },

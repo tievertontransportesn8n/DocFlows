@@ -1,7 +1,11 @@
 'use client'
 
 import { useCallback, useEffect, useState } from 'react'
-import { FileBarChart, Pencil, Plus, Trash2 } from 'lucide-react'
+import { Clock, FileBarChart, Keyboard, Pencil, Plus, Trash2, X } from 'lucide-react'
+import { Badge } from '@/components/ui/badge'
+import { Switch } from '@/components/ui/switch'
+import { ReportSqlDialog } from '@/components/reports/report-sql-dialog'
+import { cn } from '@/lib/utils'
 import { toast } from 'sonner'
 import { Topbar } from '@/components/layout/topbar'
 import { Button } from '@/components/ui/button'
@@ -10,17 +14,18 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { isBuiltInReport, REPORT_KINDS, type ReportKind } from '@/lib/report-kinds'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 
 type Access = { userId: number | null; sectorId: number | null }
-type Report = { id: number; name: string; description: string | null; url: string | null; sectorId: number; isActive: boolean; access: Access[] }
-type Data = { reports: Report[]; sectors: { id: number; name: string }[]; users: { id: number; name: string; sectorId: number | null }[] }
-type Draft = { id: number | null; name: string; description: string; url: string; sectorId: string; isActive: boolean; sectorIds: number[]; userIds: number[] }
+type Report = { id: number; name: string; description: string | null; url: string | null; kind: string; dataSourceId: number | null; refreshLimit: number; autoRefresh: boolean; autoTimes: string[] | null; sectorId: number; isActive: boolean; access: Access[] }
+type Data = { reports: Report[]; sectors: { id: number; name: string }[]; users: { id: number; name: string; sectorId: number | null }[]; dataSources: { id: number; name: string }[] }
+type Draft = { id: number | null; name: string; description: string; url: string; kind: ReportKind; dataSourceId: string; refreshLimit: string; autoRefresh: boolean; autoTimes: string[]; sectorId: string; isActive: boolean; sectorIds: number[]; userIds: number[] }
 
-const EMPTY: Draft = { id: null, name: '', description: '', url: '', sectorId: '', isActive: true, sectorIds: [], userIds: [] }
+const EMPTY: Draft = { id: null, name: '', description: '', url: '', kind: 'LINK', dataSourceId: '', refreshLimit: '5', autoRefresh: false, autoTimes: [], sectorId: '', isActive: true, sectorIds: [], userIds: [] }
 
 const toDraft = (r: Report): Draft => ({
-  id: r.id, name: r.name, description: r.description ?? '', url: r.url ?? '', sectorId: String(r.sectorId), isActive: r.isActive,
+  id: r.id, name: r.name, description: r.description ?? '', url: r.url ?? '', kind: (r.kind in REPORT_KINDS ? r.kind : 'LINK') as ReportKind, dataSourceId: r.dataSourceId ? String(r.dataSourceId) : '', refreshLimit: String(r.refreshLimit ?? 5), autoRefresh: !!r.autoRefresh, autoTimes: Array.isArray(r.autoTimes) ? r.autoTimes : [], sectorId: String(r.sectorId), isActive: r.isActive,
   sectorIds: r.access.flatMap((a) => (a.sectorId ? [a.sectorId] : [])),
   userIds: r.access.flatMap((a) => (a.userId ? [a.userId] : [])),
 })
@@ -33,6 +38,8 @@ export function ReportsManagement() {
   const [draft, setDraft] = useState<Draft | null>(null)
   const [search, setSearch] = useState('')
   const [saving, setSaving] = useState(false)
+  const [selectedId, setSelectedId] = useState<number | null>(null)
+  const [mapping, setMapping] = useState<Report | null>(null)
 
   const load = useCallback(async () => {
     const res = await fetch('/api/admin/reports').catch(() => null)
@@ -40,6 +47,23 @@ export function ReportsManagement() {
     if (res?.ok) setData(await res.json())
   }, [])
   useEffect(() => { void load() }, [load])
+
+  // F2 abre o SQL do relatório selecionado (ou do que está sendo editado), como em Usuários
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      if (e.key !== 'F2') return
+      e.preventDefault()
+      if (mapping) return
+      const id = draft?.id ?? selectedId
+      const report = data?.reports.find((r) => r.id === id)
+      if (!report) return toast.info('Selecione um relatório da lista e pressione F2.')
+      if (!REPORT_KINDS[report.kind as ReportKind]?.needsDatabase) return toast.info('Este relatório é um link externo e não tem SQL.')
+      setDraft(null)
+      setMapping(report)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [data, draft, selectedId, mapping])
 
   const set = (patch: Partial<Draft>) => setDraft((d) => (d ? { ...d, ...patch } : d))
   const open = (next: Draft) => { setSearch(''); setDraft(next) }
@@ -81,7 +105,7 @@ export function ReportsManagement() {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h1 className="flex items-center gap-2 font-display text-2xl font-bold tracking-tight"><FileBarChart className="h-6 w-6 text-primary" /> Cadastrar Relatórios</h1>
-            <p className="text-sm text-muted-foreground">Defina o setor de cada relatório e libere por usuário ou para o setor inteiro.</p>
+            <p className="text-sm text-muted-foreground">Defina o setor de cada relatório e libere por usuário ou para o setor inteiro. Selecione um relatório e pressione F2 para mapear o SQL.</p>
           </div>
           <Button onClick={() => open(EMPTY)} disabled={!data}><Plus className="mr-2 h-4 w-4" /> Adicionar relatório</Button>
         </div>
@@ -91,19 +115,31 @@ export function ReportsManagement() {
             <TableHeader>
               <TableRow>
                 <TableHead>Relatório</TableHead>
+                <TableHead>Tipo</TableHead>
                 <TableHead>Submenu (setor)</TableHead>
                 <TableHead>Liberado para</TableHead>
-                <TableHead className="w-24"><span className="sr-only">Ações</span></TableHead>
+                <TableHead className="w-32"><span className="sr-only">Ações</span></TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {data?.reports.map((r) => (
-                <TableRow key={r.id}>
+                <TableRow key={r.id} className={cn('cursor-pointer', selectedId === r.id && 'bg-muted/60')} onClick={() => setSelectedId(r.id)}>
                   <TableCell className="font-medium">{r.name}{!r.isActive && <span className="ml-2 text-xs text-muted-foreground">(inativo)</span>}</TableCell>
+                  <TableCell className="text-sm">
+                    {REPORT_KINDS[r.kind as ReportKind]?.label ?? r.kind}
+                    {REPORT_KINDS[r.kind as ReportKind]?.needsDatabase && (
+                      <span className="block text-xs text-muted-foreground">
+                        até {r.refreshLimit}/dia{r.autoRefresh && r.autoTimes?.length ? ` · auto: ${r.autoTimes.join(', ')}` : ''}
+                      </span>
+                    )}
+                  </TableCell>
                   <TableCell>{sectorName(r.sectorId)}</TableCell>
                   <TableCell className="text-sm">{releasedTo(r)}</TableCell>
                   <TableCell>
                     <div className="flex justify-end">
+                      {REPORT_KINDS[r.kind as ReportKind]?.needsDatabase && (
+                        <Button variant="ghost" size="icon" aria-label={`Mapear SQL de ${r.name} (F2)`} title="Mapear SQL (F2)" onClick={() => setMapping(r)}><Keyboard className="h-4 w-4" /></Button>
+                      )}
                       <Button variant="ghost" size="icon" aria-label={`Editar ${r.name}`} onClick={() => open(toDraft(r))}><Pencil className="h-4 w-4" /></Button>
                       <Button variant="ghost" size="icon" aria-label={`Excluir ${r.name}`} onClick={() => remove(r)}><Trash2 className="h-4 w-4" /></Button>
                     </div>
@@ -112,7 +148,7 @@ export function ReportsManagement() {
               ))}
               {!data?.reports.length && (
                 <TableRow>
-                  <TableCell colSpan={4} className="py-12 text-center text-sm text-muted-foreground">
+                  <TableCell colSpan={5} className="py-12 text-center text-sm text-muted-foreground">
                     {failed ? 'Não foi possível carregar. Recarregue a página.' : data ? 'Nenhum relatório cadastrado.' : 'Carregando...'}
                   </TableCell>
                 </TableRow>
@@ -121,6 +157,8 @@ export function ReportsManagement() {
           </Table>
         </div>
       </div>
+
+      <ReportSqlDialog report={mapping} onClose={() => { setMapping(null); void load() }} />
 
       <Dialog open={!!draft} onOpenChange={(v) => { if (!v) setDraft(null) }}>
         {draft && data && (
@@ -135,6 +173,24 @@ export function ReportsManagement() {
                 <Input id="r-name" value={draft.name} maxLength={150} onChange={(e) => set({ name: e.target.value })} />
               </div>
               <div className="space-y-1.5">
+                <Label>Tipo</Label>
+                <Select value={draft.kind} onValueChange={(kind) => set({ kind: kind as ReportKind })}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    {(Object.keys(REPORT_KINDS) as ReportKind[]).map((k) => <SelectItem key={k} value={k}>{REPORT_KINDS[k].label}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              </div>
+              {REPORT_KINDS[draft.kind].needsDatabase && (
+                <div className="space-y-1.5">
+                  <Label>Conexão do banco (PostgreSQL)</Label>
+                  <Select value={draft.dataSourceId} onValueChange={(dataSourceId) => set({ dataSourceId })}>
+                    <SelectTrigger><SelectValue placeholder="Escolha a conexão" /></SelectTrigger>
+                    <SelectContent>{data.dataSources.map((d) => <SelectItem key={d.id} value={String(d.id)}>{d.name}</SelectItem>)}</SelectContent>
+                  </Select>
+                </div>
+              )}
+              <div className="space-y-1.5">
                 <Label>Setor (submenu onde aparece)</Label>
                 <Select value={draft.sectorId} onValueChange={(sectorId) => set({ sectorId })}>
                   <SelectTrigger><SelectValue placeholder="Escolha o setor" /></SelectTrigger>
@@ -145,10 +201,48 @@ export function ReportsManagement() {
                 <Label htmlFor="r-desc">Descrição</Label>
                 <Input id="r-desc" value={draft.description} maxLength={500} onChange={(e) => set({ description: e.target.value })} />
               </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="r-url">Link do relatório (opcional)</Label>
-                <Input id="r-url" value={draft.url} maxLength={1000} placeholder="https://" onChange={(e) => set({ url: e.target.value })} />
-              </div>
+              {!isBuiltInReport(draft.kind) && (
+                <div className="space-y-1.5">
+                  <Label htmlFor="r-url">Link do relatório (opcional)</Label>
+                  <Input id="r-url" value={draft.url} maxLength={1000} placeholder="https://" onChange={(e) => set({ url: e.target.value })} />
+                </div>
+              )}
+              {REPORT_KINDS[draft.kind].needsDatabase && (
+                <fieldset className="space-y-3 rounded-lg border p-3">
+                  <legend className="px-1 text-sm font-medium">Atualização dos dados</legend>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="r-limit">Limite de atualizações por dia</Label>
+                    <Input id="r-limit" type="number" min={1} max={50} value={draft.refreshLimit} className="w-28" onChange={(e) => set({ refreshLimit: e.target.value })} />
+                    <p className="text-xs text-muted-foreground">Cada consulta ao banco conta (manual ou automática). Quem só abre o relatório lê os dados guardados e não gasta o limite.</p>
+                  </div>
+                  <label className="flex items-center gap-2 text-sm">
+                    <Switch checked={draft.autoRefresh} onCheckedChange={(v) => set({ autoRefresh: v })} aria-label="Atualização automática" /> Atualizar automaticamente nos horários abaixo
+                  </label>
+                  {draft.autoRefresh && (
+                    <div className="space-y-2">
+                      <div className="flex flex-wrap gap-1.5">
+                        {draft.autoTimes.map((t) => (
+                          <Badge key={t} variant="secondary" className="gap-1 pr-1">
+                            <Clock className="h-3 w-3" /> {t}
+                            <button type="button" aria-label={`Remover horário ${t}`} className="rounded p-0.5 hover:bg-muted" onClick={() => set({ autoTimes: draft.autoTimes.filter((x) => x !== t) })}><X className="h-3 w-3" /></button>
+                          </Badge>
+                        ))}
+                        {draft.autoTimes.length === 0 && <span className="text-xs text-muted-foreground">Nenhum horário. Adicione abaixo.</span>}
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <Input id="r-time" type="time" aria-label="Novo horário" className="w-32"
+                          onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); document.getElementById('r-time-add')?.click() } }} />
+                        <Button id="r-time-add" type="button" variant="outline" size="sm" onClick={() => {
+                          const el = document.getElementById('r-time') as HTMLInputElement
+                          if (el.value && !draft.autoTimes.includes(el.value)) set({ autoTimes: [...draft.autoTimes, el.value].sort() })
+                          el.value = ''
+                        }}>Adicionar horário</Button>
+                      </div>
+                      <p className="text-xs text-muted-foreground">Horário de Brasília. Cada horário reserva uma vaga do limite diário, e as atualizações manuais usam as vagas que sobram.</p>
+                    </div>
+                  )}
+                </fieldset>
+              )}
               <label className="flex items-center gap-2 text-sm">
                 <Checkbox checked={draft.isActive} onCheckedChange={(v) => set({ isActive: v === true })} /> Ativo
               </label>
@@ -177,7 +271,7 @@ export function ReportsManagement() {
             </div>
             <DialogFooter>
               <Button variant="outline" onClick={() => setDraft(null)}>Cancelar</Button>
-              <Button onClick={save} disabled={saving || !draft.name.trim() || !draft.sectorId}>Salvar</Button>
+              <Button onClick={save} disabled={saving || !draft.name.trim() || !draft.sectorId || (REPORT_KINDS[draft.kind].needsDatabase && !draft.dataSourceId)}>Salvar</Button>
             </DialogFooter>
           </DialogContent>
         )}

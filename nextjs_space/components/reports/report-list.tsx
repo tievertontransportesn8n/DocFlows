@@ -1,8 +1,10 @@
-import { ExternalLink, FileBarChart } from 'lucide-react'
+import Link from 'next/link'
+import { ArrowRight, ExternalLink, FileBarChart } from 'lucide-react'
+import { isBuiltInReport } from '@/lib/report-kinds'
 
-type Item = { id: number; name: string; description: string | null; url: string | null; isActive: boolean }
+type Item = { id: number; name: string; description: string | null; url: string | null; kind: string; isActive: boolean }
 
-export function ReportList({ reports }: { reports: Item[] }) {
+export function ReportList({ reports, sectorSlug }: { reports: Item[]; sectorSlug: string }) {
   if (!reports.length) {
     return <p className="rounded-xl border border-dashed p-10 text-center text-sm text-muted-foreground">Nenhum relatório neste setor.</p>
   }
@@ -17,7 +19,11 @@ export function ReportList({ reports }: { reports: Item[] }) {
               {r.description && <p className="break-words text-sm text-muted-foreground">{r.description}</p>}
             </div>
           </div>
-          {r.url ? (
+          {isBuiltInReport(r.kind) ? (
+            <Link href={`/relatorios/${sectorSlug}/${r.id}`} className="mt-auto inline-flex items-center gap-1.5 self-end text-sm text-primary hover:underline">
+              Abrir <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
+          ) : r.url ? (
             <a href={r.url} target="_blank" rel="noopener noreferrer" className="mt-auto inline-flex items-center gap-1.5 self-end text-sm text-primary hover:underline">
               Abrir <ExternalLink className="h-3.5 w-3.5" />
             </a>

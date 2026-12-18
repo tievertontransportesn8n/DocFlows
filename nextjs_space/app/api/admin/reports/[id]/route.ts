@@ -4,6 +4,7 @@ import { NextResponse } from 'next/server'
 import { audit } from '@/lib/audit'
 import { prisma } from '@/lib/db'
 import { parseReport } from '@/lib/reports'
+import { clearSnapshots } from '@/lib/reports/refresh'
 import { getCurrentUser } from '@/lib/screen-access'
 
 type Ctx = { params: Promise<{ id: string }> }
@@ -25,6 +26,8 @@ export async function PATCH(req: Request, ctx: Ctx) {
     where: { id: report.id },
     data: { ...parsed.data, access: { deleteMany: {}, create: parsed.access } },
   })
+  // Outra conexão ou outro tipo: os dados guardados deixam de valer
+  if (report.kind !== updated.kind || report.dataSourceId !== updated.dataSourceId) await clearSnapshots(report.id)
   await audit(user.id, 'UPDATE_REPORT', 'report', report.id, { name: updated.name })
   return NextResponse.json(updated)
 }

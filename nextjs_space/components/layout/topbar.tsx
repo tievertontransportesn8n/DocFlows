@@ -5,7 +5,7 @@ import Link from 'next/link'
 import { Breadcrumb, BreadcrumbList, BreadcrumbItem, BreadcrumbLink, BreadcrumbSeparator, BreadcrumbPage } from '@/components/ui/breadcrumb'
 import { CATEGORIES } from '@/lib/constants'
 
-export function Topbar({ title, docMeta }: { title?: string; docMeta?: { updatedBy?: string; updatedAt?: string } }) {
+export function Topbar({ title, section, docMeta }: { title?: string; section?: string; docMeta?: { updatedBy?: string; updatedAt?: string } }) {
   const pathname = usePathname() ?? ''
   const segments = pathname.split('/').filter(Boolean)
 
@@ -26,6 +26,7 @@ export function Topbar({ title, docMeta }: { title?: string; docMeta?: { updated
     if (segments[1]) crumbs.push({ label: segments[1] === 'novo' ? 'Abrir chamado' : `#${segments[1]}` })
   } else if (segments[0] === 'relatorios') {
     crumbs.push({ label: 'Relatórios', href: '/relatorios' })
+    if (segments[1] && segments[2] && section) crumbs.push({ label: section, href: `/relatorios/${segments[1]}` })
     if (segments[1] && title) crumbs.push({ label: title })
   } else if (segments[0] === 'admin') {
     crumbs.push({ label: 'Administração', href: '/admin' })

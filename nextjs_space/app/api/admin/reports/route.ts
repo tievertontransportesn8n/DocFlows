@@ -9,12 +9,13 @@ import { getCurrentUser } from '@/lib/screen-access'
 export async function GET() {
   const user = await getCurrentUser()
   if (!user?.isAdmin) return NextResponse.json({ error: 'Acesso negado.' }, { status: 403 })
-  const [reports, sectors, users] = await Promise.all([
+  const [reports, sectors, users, dataSources] = await Promise.all([
     prisma.report.findMany({ include: { access: true }, orderBy: { name: 'asc' } }),
     prisma.sector.findMany({ where: { isActive: true }, select: { id: true, name: true }, orderBy: { name: 'asc' } }),
     prisma.user.findMany({ where: { isActive: true }, select: { id: true, name: true, sectorId: true }, orderBy: { name: 'asc' } }),
+    prisma.dataSource.findMany({ where: { isActive: true, type: 'postgresql' }, select: { id: true, name: true }, orderBy: { name: 'asc' } }),
   ])
-  return NextResponse.json({ reports, sectors, users })
+  return NextResponse.json({ reports, sectors, users, dataSources })
 }
 
 export async function POST(req: Request) {

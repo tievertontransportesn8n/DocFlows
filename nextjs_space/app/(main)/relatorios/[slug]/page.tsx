@@ -22,7 +22,7 @@ export default async function SectorReportsPage({ params }: { params: Promise<{ 
       <Topbar title={sector.name} />
       <div className="mx-auto max-w-[1200px] space-y-6 p-6">
         <h1 className="font-display text-2xl font-bold tracking-tight">Relatórios · {sector.name}</h1>
-        <ReportList reports={reports} />
+        <ReportList reports={reports} sectorSlug={sector.slug} />
       </div>
     </div>
   )

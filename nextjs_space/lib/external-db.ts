@@ -34,13 +34,13 @@ const STATEMENT_TIMEOUT_MS = 15000
 /** Cita um identificador já validado conforme o banco. */
 export const quoteIdentifier = (type: DbType, name: string) => (type === 'mysql' ? `\`${name}\`` : `"${name}"`)
 
-async function openPostgres(cfg: DataSourceConfig): Promise<ExternalConnection> {
+async function openPostgres(cfg: DataSourceConfig, timeoutMs: number): Promise<ExternalConnection> {
   const client = new Client({
     host: cfg.host, port: cfg.port, database: cfg.database, user: cfg.username, password: cfg.password,
     ssl: cfg.ssl ? { rejectUnauthorized: false } : undefined,
     connectionTimeoutMillis: CONNECT_TIMEOUT_MS,
-    statement_timeout: STATEMENT_TIMEOUT_MS,
-    query_timeout: STATEMENT_TIMEOUT_MS,
+    statement_timeout: timeoutMs,
+    query_timeout: timeoutMs,
   })
   // Sem este ouvinte, uma queda de conexão derrubaria o processo do servidor.
   client.on('error', (e) => console.error('EXTERNAL_DB', e.message))
@@ -71,7 +71,7 @@ function toMysqlParams(sql: string, params: unknown[]): { sql: string; values: a
   return { sql: text, values }
 }
 
-async function openMysql(cfg: DataSourceConfig): Promise<ExternalConnection> {
+async function openMysql(cfg: DataSourceConfig, timeoutMs: number = STATEMENT_TIMEOUT_MS): Promise<ExternalConnection> {
   const conn = await mysql.createConnection({
     host: cfg.host, port: cfg.port, database: cfg.database || undefined, user: cfg.username, password: cfg.password,
     ssl: cfg.ssl ? { rejectUnauthorized: false } : undefined,
@@ -92,8 +92,8 @@ async function openMysql(cfg: DataSourceConfig): Promise<ExternalConnection> {
       const q = toMysqlParams(sql, params)
       // execute envia os valores separados do SQL (prepared statement).
       const [rows, fields] = await (q.values.length
-        ? conn.execute({ sql: q.sql, timeout: STATEMENT_TIMEOUT_MS }, q.values)
-        : conn.query({ sql: q.sql, timeout: STATEMENT_TIMEOUT_MS }))
+        ? conn.execute({ sql: q.sql, timeout: timeoutMs }, q.values)
+        : conn.query({ sql: q.sql, timeout: timeoutMs }))
       return { columns: (fields ?? []).map((f) => f.name), rows: rows as Record<string, any>[] }
     },
     // destroy encerra na hora, mesmo que uma consulta tenha estourado o tempo.
@@ -101,8 +101,9 @@ async function openMysql(cfg: DataSourceConfig): Promise<ExternalConnection> {
   }
 }
 
-export function openReadOnly(cfg: DataSourceConfig): Promise<ExternalConnection> {
-  return cfg.type === 'mysql' ? openMysql(cfg) : openPostgres(cfg)
+/** O tempo limite de cada consulta é de 15 s, salvo quando quem chama (ex.: relatórios) pede mais. */
+export function openReadOnly(cfg: DataSourceConfig, timeoutMs: number = STATEMENT_TIMEOUT_MS): Promise<ExternalConnection> {
+  return cfg.type === 'mysql' ? openMysql(cfg, timeoutMs) : openPostgres(cfg, timeoutMs)
 }
 
 const LIST_DATABASES: Record<DbType, string> = {
