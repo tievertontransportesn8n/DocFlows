@@ -8,7 +8,7 @@ const escapeHtml = (s: string) =>
 const FOOTER = 'Mensagem automática: responda pelo DocFlows.'
 
 /** Conta de envio, lida do .env (ver README, seção 8.1.6). Sem servidor e remetente, nenhum aviso sai. */
-function mailSettings() {
+export function mailSettings() {
   const env = (key: string) => process.env[`CHAMADOS_${key}`]?.trim() || null
   const smtpHost = env('SMTP_HOST')
   const fromEmail = env('SMTP_FROM')
@@ -27,14 +27,18 @@ function mailSettings() {
     appUrl: env('APP_URL'),
   }
 }
-type MailSettings = NonNullable<ReturnType<typeof mailSettings>>
+export type MailSettings = NonNullable<ReturnType<typeof mailSettings>>
 
-type Mail = { to: string; subject: string; heading: string; body: string; ticketId?: number }
+/** link: caminho dentro do sistema e texto do botão; sem ele, ticketId leva ao chamado. */
+type Mail = { to: string; subject: string; heading: string; body: string; ticketId?: number; link?: { path: string; label: string }; footer?: string }
 
 /** Lança erro se o envio falhar. */
-async function sendMail(s: MailSettings, mail: Mail) {
+export async function sendMail(s: MailSettings, mail: Mail) {
   if (!isEmail(mail.to)) throw new Error('Destinatário inválido.')
-  const link = s.appUrl && mail.ticketId ? `${s.appUrl.replace(/\/+$/, '')}/chamados/${mail.ticketId}` : null
+  const path = mail.link?.path ?? (mail.ticketId ? `/chamados/${mail.ticketId}` : null)
+  const linkLabel = mail.link?.label ?? 'Ver o chamado'
+  const footer = mail.footer ?? FOOTER
+  const link = s.appUrl && path ? `${s.appUrl.replace(/\/+$/, '')}${path}` : null
 
   const client = nodemailer.createTransport({
     host: s.smtpHost,
@@ -52,12 +56,12 @@ async function sendMail(s: MailSettings, mail: Mail) {
       from: { name: s.fromName, address: s.fromEmail },
       to: mail.to,
       subject: mail.subject.replace(/[\r\n]+/g, ' ').slice(0, 250),
-      text: [mail.heading, mail.body, link && `Ver o chamado: ${link}`, FOOTER].filter(Boolean).join('\n\n'),
+      text: [mail.heading, mail.body, link && `${linkLabel}: ${link}`, footer].filter(Boolean).join('\n\n'),
       html: `<div style="font-family:Segoe UI,Arial,sans-serif;max-width:560px;color:#171717">
 <h2 style="font-size:18px;margin:0 0 12px">${escapeHtml(mail.heading)}</h2>
 <div style="white-space:pre-wrap;border-left:3px solid #ebac05;padding:4px 0 4px 12px;line-height:1.5">${escapeHtml(mail.body)}</div>
-${link ? `<p><a href="${escapeHtml(link)}" style="display:inline-block;background:#ebac05;color:#111;padding:10px 16px;border-radius:8px;text-decoration:none;font-weight:600">Ver o chamado</a></p>` : ''}
-<p style="color:#737373;font-size:12px">${FOOTER}</p></div>`,
+${link ? `<p><a href="${escapeHtml(link)}" style="display:inline-block;background:#ebac05;color:#111;padding:10px 16px;border-radius:8px;text-decoration:none;font-weight:600">${escapeHtml(linkLabel)}</a></p>` : ''}
+<p style="color:#737373;font-size:12px">${escapeHtml(footer)}</p></div>`,
     })
   } finally {
     client.close()

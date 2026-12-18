@@ -135,6 +135,12 @@ model User {
   noticesReceived NoticeRecipient[]
   ticketAlerts    TicketAlert[]
   reportAccess    ReportAccess[]
+  paymentAgent    PaymentAgent?
+  paymentRequests PaymentRequest[]    @relation("PaymentRequester")
+  handledPayments PaymentRequest[]    @relation("PaymentHandler")
+  paymentEvents   PaymentEvent[]
+  paymentFiles    PaymentAttachment[]
+  paymentAlerts   PaymentAlert[]
 
   @@index([roleId])
   @@index([sectorId])
@@ -641,4 +647,104 @@ model ReportSnapshot {
 
   @@unique([reportId, periodFrom, periodTo], map: "report_snapshots_report_period_key")
   @@map("report_snapshots")
+}
+
+/// Atendente dos pedidos de pagamento (ver prisma/pagamentos.sql). Escolhido pelo administrador.
+model PaymentAgent {
+  userId    Int      @id @map("user_id")
+  createdAt DateTime @default(now()) @map("created_at")
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("payment_agents")
+}
+
+/// Pedido de pagamento por PIX ou boleto. Separado dos chamados.
+model PaymentRequest {
+  id            Int                 @id @default(autoincrement())
+  /// PIX ou BOLETO
+  method        String              @db.VarChar(10)
+  /// CPF, CNPJ, EMAIL, TELEFONE ou ALEATORIA (só no PIX)
+  pixKeyType    String?             @map("pix_key_type") @db.VarChar(12)
+  pixKey        String?             @map("pix_key") @db.VarChar(120)
+  /// Favorecido: quem vai receber
+  payee         String?             @db.VarChar(150)
+  amount        Decimal             @db.Decimal(14, 2)
+  /// Para onde vai e para que será usado
+  notes         String              @db.Text
+  hasInvoice    Boolean             @map("has_invoice")
+  /// Nome completo de quem autorizou
+  authorizedBy  String              @map("authorized_by") @db.VarChar(150)
+  /// Valores em lib/payments.ts (PAYMENT_STATUSES)
+  status        String              @default("EM_ANALISE") @db.VarChar(30)
+  requesterId   Int                 @map("requester_id")
+  requesterName String              @map("requester_name") @db.VarChar(255)
+  sectorName    String?             @map("sector_name") @db.VarChar(200)
+  handlerId     Int?                @map("handler_id")
+  handlerName   String?             @map("handler_name") @db.VarChar(255)
+  createdAt     DateTime            @default(now()) @map("created_at")
+  updatedAt     DateTime            @default(now()) @updatedAt @map("updated_at")
+  finishedAt    DateTime?           @map("finished_at")
+  requester     User                @relation("PaymentRequester", fields: [requesterId], references: [id])
+  handler       User?               @relation("PaymentHandler", fields: [handlerId], references: [id], onDelete: SetNull)
+  events        PaymentEvent[]
+  attachments   PaymentAttachment[]
+  alerts        PaymentAlert[]
+
+  @@index([requesterId, createdAt(sort: Desc)])
+  @@index([status, createdAt(sort: Desc)])
+  @@map("payment_requests")
+}
+
+/// Histórico do pedido: abertura, mudança de situação e comentários.
+model PaymentEvent {
+  id         Int            @id @default(autoincrement())
+  paymentId  Int            @map("payment_id")
+  /// CREATED, STATUS ou COMMENT
+  kind       String         @db.VarChar(10)
+  status     String?        @db.VarChar(30)
+  body       String?        @db.Text
+  authorId   Int?           @map("author_id")
+  authorName String         @map("author_name") @db.VarChar(255)
+  fromAgent  Boolean        @default(false) @map("from_agent")
+  createdAt  DateTime       @default(now()) @map("created_at")
+  payment    PaymentRequest @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+  author     User?          @relation(fields: [authorId], references: [id], onDelete: SetNull)
+
+  @@index([paymentId, createdAt])
+  @@map("payment_events")
+}
+
+model PaymentAttachment {
+  id             Int            @id @default(autoincrement())
+  paymentId      Int            @map("payment_id")
+  /// BOLETO, NOTA, COMPROVANTE ou OUTRO
+  kind           String         @db.VarChar(12)
+  name           String         @db.VarChar(255)
+  mimeType       String         @map("mime_type") @db.VarChar(120)
+  size           Int
+  data           Bytes
+  uploadedById   Int?           @map("uploaded_by_id")
+  uploadedByName String         @map("uploaded_by_name") @db.VarChar(255)
+  createdAt      DateTime       @default(now()) @map("created_at")
+  payment        PaymentRequest @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+  uploadedBy     User?          @relation(fields: [uploadedById], references: [id], onDelete: SetNull)
+
+  @@index([paymentId])
+  @@map("payment_attachments")
+}
+
+/// Aviso de pagamento no sininho (ver lib/payment-alerts.ts).
+model PaymentAlert {
+  id        Int            @id @default(autoincrement())
+  paymentId Int            @map("payment_id")
+  userId    Int            @map("user_id")
+  title     String         @db.VarChar(300)
+  readAt    DateTime?      @map("read_at")
+  createdAt DateTime       @default(now()) @map("created_at")
+  payment   PaymentRequest @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+  user      User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, readAt])
+  @@index([paymentId])
+  @@map("payment_alerts")
 }

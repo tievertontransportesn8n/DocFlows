@@ -55,6 +55,8 @@ const config: Config = {
           DEFAULT: 'hsl(var(--destructive))',
           foreground: 'hsl(var(--destructive-foreground))',
         },
+        /** Texto da sidebar: escuro no tema claro, branco no escuro (ver globals.css). */
+        'sidebar-ink': 'hsl(var(--sidebar-ink))',
         border: 'hsl(var(--border))',
         input: 'hsl(var(--input))',
         ring: 'hsl(var(--ring))',

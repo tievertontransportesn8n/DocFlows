@@ -18,7 +18,7 @@ export async function GET() {
     prisma.ticketAlert.findMany({ where: { ...where, readAt: { not: null } }, include, orderBy: { readAt: 'desc' }, take: 5 }),
   ])
   const toAlert = (a: (typeof pending)[number]) => ({
-    id: a.id, ticketId: a.ticketId, title: a.title, ticketTitle: a.ticket.title,
+    id: a.id, source: 'ticket' as const, href: `/chamados/${a.ticketId}`, ticketId: a.ticketId, title: a.title, ticketTitle: a.ticket.title,
     createdAt: a.createdAt.toISOString(), readAt: a.readAt?.toISOString() ?? null,
   })
   return NextResponse.json({ pending: pending.map(toAlert), recent: recent.map(toAlert) } satisfies TicketAlertsResponse)

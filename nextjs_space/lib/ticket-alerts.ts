@@ -4,6 +4,10 @@ import { listStaff } from '@/lib/ticket-service'
 /** Aviso de chamado mostrado no sininho, junto da Central de avisos. */
 export type TicketAlert = {
   id: number
+  /** De onde vem o aviso: chamado ou pedido de pagamento. */
+  source: 'ticket' | 'payment'
+  /** Página que o aviso abre. */
+  href: string
   ticketId: number
   title: string
   ticketTitle: string

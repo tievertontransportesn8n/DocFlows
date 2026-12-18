@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import Link from 'next/link'
-import { Bell, Check, LifeBuoy, Settings2 } from 'lucide-react'
+import { Banknote, Bell, Check, LifeBuoy, Settings2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { NoticeCard } from '@/components/notices/notice-card'
@@ -10,7 +10,12 @@ import { useNotices } from '@/components/notices/notices-provider'
 import { useTicketAlerts } from '@/components/tickets/ticket-alerts-provider'
 import { formatDateTime, noticeType } from '@/lib/notices'
 
-/** Sininho no topo do sistema: avisos da Central e novidades dos chamados. */
+const SOURCES = [
+  { source: 'ticket', label: 'Chamados', icon: LifeBuoy },
+  { source: 'payment', label: 'Pagamentos', icon: Banknote },
+] as const
+
+/** Sininho no topo do sistema: avisos da Central e novidades dos chamados e pagamentos. */
 export function NoticeBell() {
   const { pending, recent, canSend, confirm } = useNotices()
   const tickets = useTicketAlerts()
@@ -44,24 +49,28 @@ export function NoticeBell() {
             <p className="px-4 py-8 text-center text-sm text-muted-foreground">Nenhum aviso no momento.</p>
           )}
 
-          {tickets.pending.length > 0 && (
-            <div className="border-b">
-              <div className="flex items-center justify-between px-4 pb-1 pt-3">
-                <p className="text-xs font-semibold text-muted-foreground">Chamados</p>
-                <button type="button" className="text-xs text-primary hover:underline" onClick={() => tickets.markRead(tickets.pending)}>Marcar como lidos</button>
+          {SOURCES.map(({ source, label, icon: Icon }) => {
+            const list = tickets.pending.filter((a) => a.source === source)
+            if (!list.length) return null
+            return (
+              <div key={source} className="border-b">
+                <div className="flex items-center justify-between px-4 pb-1 pt-3">
+                  <p className="text-xs font-semibold text-muted-foreground">{label}</p>
+                  <button type="button" className="text-xs text-primary hover:underline" onClick={() => tickets.markRead(list)}>Marcar como lidos</button>
+                </div>
+                {list.map((a) => (
+                  <Link key={a.id} href={a.href} onClick={() => { tickets.markRead([a]); setOpen(false) }} className="flex items-start gap-3 px-4 py-2.5 transition-colors hover:bg-muted">
+                    <Icon className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+                    <span className="min-w-0 flex-1">
+                      <span className="block break-words text-sm font-semibold leading-snug">{a.title}</span>
+                      <span className="mt-0.5 block truncate text-sm text-muted-foreground">{a.ticketTitle}</span>
+                      <span className="mt-1 block text-xs text-muted-foreground">{formatDateTime(a.createdAt)}</span>
+                    </span>
+                  </Link>
+                ))}
               </div>
-              {tickets.pending.map((a) => (
-                <Link key={a.id} href={`/chamados/${a.ticketId}`} onClick={() => { tickets.markRead([a]); setOpen(false) }} className="flex items-start gap-3 px-4 py-2.5 transition-colors hover:bg-muted">
-                  <LifeBuoy className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
-                  <span className="min-w-0 flex-1">
-                    <span className="block break-words text-sm font-semibold leading-snug">{a.title}</span>
-                    <span className="mt-0.5 block truncate text-sm text-muted-foreground">{a.ticketTitle}</span>
-                    <span className="mt-1 block text-xs text-muted-foreground">{formatDateTime(a.createdAt)}</span>
-                  </span>
-                </Link>
-              ))}
-            </div>
-          )}
+            )
+          })}
 
           {pending.map((n) => (
             <div key={n.id} className="relative border-b px-4 py-3 pl-5 last:border-b-0">
@@ -75,9 +84,9 @@ export function NoticeBell() {
 
           {tickets.recent.length > 0 && (
             <div className="bg-muted/40 pb-2">
-              <p className="px-4 pb-1 pt-3 text-xs font-semibold text-muted-foreground">Chamados já vistos</p>
+              <p className="px-4 pb-1 pt-3 text-xs font-semibold text-muted-foreground">Já vistos</p>
               {tickets.recent.map((a) => (
-                <Link key={a.id} href={`/chamados/${a.ticketId}`} onClick={() => setOpen(false)} className="flex items-center gap-2 px-4 py-1.5 text-sm text-muted-foreground hover:text-foreground" title={a.ticketTitle}>
+                <Link key={`${a.source}-${a.id}`} href={a.href} onClick={() => setOpen(false)} className="flex items-center gap-2 px-4 py-1.5 text-sm text-muted-foreground hover:text-foreground" title={a.ticketTitle}>
                   <Check className="h-3.5 w-3.5 shrink-0" />
                   <span className="truncate">{a.title}</span>
                 </Link>

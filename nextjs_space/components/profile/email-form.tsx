@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { signOut } from 'next-auth/react'
+import { logout } from '@/lib/logout'
 import { Loader2, Mail } from 'lucide-react'
 import { toast } from 'sonner'
 import { api } from '@/components/tickets/ticket-ui'
@@ -75,7 +75,7 @@ export function EmailSetup({ name, loginKey }: { name: string; loginKey: string 
         <EmailForm initial={null} submitLabel="Salvar e continuar" onSaved={() => router.refresh()} />
         <div className="flex justify-between">
           <Button variant="link" size="sm" className="px-0 text-muted-foreground" onClick={later}>Informar depois</Button>
-          <Button variant="link" size="sm" className="px-0 text-muted-foreground" onClick={() => signOut({ redirectTo: '/login' })}>Sair</Button>
+          <Button variant="link" size="sm" className="px-0 text-muted-foreground" onClick={() => logout()}>Sair</Button>
         </div>
       </div>
     </main>

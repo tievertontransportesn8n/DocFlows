@@ -17,7 +17,7 @@ const TONES: Record<Tone, string> = {
   red: 'bg-red-100 text-red-900 dark:bg-red-500/15 dark:text-red-300',
 }
 
-function Pill({ tone, children }: { tone: Tone; children: React.ReactNode }) {
+export function Pill({ tone, children }: { tone: Tone; children: React.ReactNode }) {
   return <span className={cn('inline-flex items-center whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-medium', TONES[tone])}>{children}</span>
 }
 

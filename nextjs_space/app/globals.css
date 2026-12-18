@@ -47,9 +47,13 @@
     --chart-3: 0 0% 42%;
     --chart-4: 0 0% 62%;
     --chart-5: 43 60% 72%;
-    --sidebar-bg: 0 0% 8%;
-    --sidebar-fg: 0 0% 93%;
-    --sidebar-accent: 43 96% 47%;
+    /* Sidebar branca no tema claro, com sombra leve. Texto escuro (--sidebar-ink); contrastes de 4,5:1 ou mais. */
+    --sidebar-bg: 0 0% 100%;
+    --sidebar-fg: 0 0% 9%;
+    --sidebar-ink: 0 0% 9%;
+    --sidebar-accent: 36 90% 30%;
+    --sidebar-muted: 0.65;
+    --sidebar-shadow: 1px 0 0 hsl(0 0% 0% / 0.06), 4px 0 16px -6px hsl(0 0% 0% / 0.18);
     --success: 152 55% 32%;
     --warning: 43 96% 47%;
   }
@@ -79,6 +83,9 @@
     --sidebar-bg: 0 0% 4%;
     --sidebar-fg: 0 0% 90%;
     --sidebar-accent: 45 96% 53%;
+    --sidebar-muted: 0.5;
+    --sidebar-ink: 0 0% 100%;
+    --sidebar-shadow: none;
     --success: 152 55% 40%;
     --warning: 45 96% 53%;
   }

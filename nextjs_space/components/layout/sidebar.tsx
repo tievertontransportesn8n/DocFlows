@@ -22,7 +22,7 @@ import { NoticeBell } from '@/components/notices/notice-bell'
 import {
   PanelLeftClose, PanelLeftOpen, Search, Menu,
   Users, Building2, Database,
-  LayoutDashboard, Network, Bell, Wrench, ChevronDown, KanbanSquare, History, Bot, Newspaper, Megaphone, LifeBuoy, FileBarChart, Folder
+  LayoutDashboard, Network, Bell, Wrench, ChevronDown, KanbanSquare, History, Bot, Newspaper, Megaphone, LifeBuoy, FileBarChart, Folder, Banknote
 } from 'lucide-react'
 
 type DocCounts = Record<string, number>
@@ -46,8 +46,11 @@ export function Sidebar({ children }: { children: React.ReactNode }) {
   ].filter((t) => canUseModule(user, t.module))
   const [pendingTickets, setPendingTickets] = useState(0)
   const canUseTickets = canUseModule(user, 'CHAMADOS')
+  const [pendingPayments, setPendingPayments] = useState(0)
+  const canUsePayments = canUseModule(user, 'PAGAMENTOS')
   const company = [
     { href: '/chamados', icon: LifeBuoy, label: 'Chamados', badge: pendingTickets, module: 'CHAMADOS' },
+    { href: '/pagamentos', icon: Banknote, label: 'Pagamentos', badge: pendingPayments, module: 'PAGAMENTOS' },
     { href: '/organograma', icon: Network, label: 'Organograma', badge: 0, module: 'ORGANOGRAMA' },
   ].filter((i) => canUseModule(user, i.module))
   const categories = CATEGORIES.filter((c) => canUseModule(user, docModule(c.value)))
@@ -117,6 +120,17 @@ export function Sidebar({ children }: { children: React.ReactNode }) {
   }, [canUseTickets, pathname])
 
   useEffect(() => {
+    if (!canUsePayments) return
+    const load = () => fetch('/api/payments/counts')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => { if (d) setPendingPayments(d.pending) })
+      .catch(() => {})
+    load()
+    const timer = setInterval(load, 60_000)
+    return () => clearInterval(timer)
+  }, [canUsePayments, pathname])
+
+  useEffect(() => {
     function onKey(e: KeyboardEvent) {
       if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
         e.preventDefault()
@@ -128,10 +142,10 @@ export function Sidebar({ children }: { children: React.ReactNode }) {
   }, [])
 
   const sidebarContent = (
-    <div className="flex h-full flex-col" style={{ backgroundColor: 'hsl(var(--sidebar-bg))' }}>
+    <div className="app-sidebar flex h-full flex-col" style={{ backgroundColor: 'hsl(var(--sidebar-bg))' }}>
       {/* Logo */}
       <div className={cn('flex items-center gap-3 px-4 py-5', collapsed && 'justify-center px-2')}>
-        <div className="relative h-9 w-9 shrink-0 overflow-hidden rounded-lg bg-black ring-1 ring-white/10">
+        <div className="relative h-9 w-9 shrink-0 overflow-hidden rounded-lg bg-black ring-1 ring-sidebar-ink/10">
           <Image src="/rodoeverton-icon.png" alt="Rodoeverton Transportes" fill className="object-contain p-0.5" sizes="36px" priority />
         </div>
         {!collapsed && (
@@ -146,7 +160,7 @@ export function Sidebar({ children }: { children: React.ReactNode }) {
       <div className={cn('px-3 mb-2', collapsed && 'px-2')}>
         <button
           className={cn(
-            'flex w-full items-center gap-2 rounded-lg border px-3 py-1.5 text-xs transition-colors hover:bg-white/10',
+            'flex w-full items-center gap-2 rounded-lg border px-3 py-1.5 text-xs transition-colors hover:bg-sidebar-ink/10',
             collapsed && 'justify-center px-2'
           )}
           style={{ color: 'hsl(var(--sidebar-fg))', borderColor: 'hsl(var(--sidebar-fg) / 0.15)' }}
@@ -170,7 +184,7 @@ export function Sidebar({ children }: { children: React.ReactNode }) {
                     aria-label="Novidades"
                     className={cn(
                       'flex items-center justify-center rounded-md p-2 transition-colors',
-                      pathname === '/' ? 'bg-primary/20 text-white' : 'text-white/60 hover:text-white hover:bg-white/10'
+                      pathname === '/' ? 'bg-primary/20 text-sidebar-ink' : 'text-sidebar-ink/60 hover:text-sidebar-ink hover:bg-sidebar-ink/10'
                     )}
                   >
                     <Newspaper className="h-5 w-5" />
@@ -184,7 +198,7 @@ export function Sidebar({ children }: { children: React.ReactNode }) {
               href="/"
               className={cn(
                 'flex items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors',
-                pathname === '/' ? 'bg-primary/20 text-white font-medium' : 'text-white/60 hover:text-white hover:bg-white/10'
+                pathname === '/' ? 'bg-primary/20 text-sidebar-ink font-medium' : 'text-sidebar-ink/60 hover:text-sidebar-ink hover:bg-sidebar-ink/10'
               )}
             >
               <Newspaper className="h-4 w-4 shrink-0" />
@@ -195,7 +209,7 @@ export function Sidebar({ children }: { children: React.ReactNode }) {
 
         {/* Empresa */}
         {company.length > 0 && <div className={cn('mb-1', collapsed && 'px-0')}>
-          {!collapsed && <p className="px-2 mb-2 text-[11px] uppercase tracking-wider font-semibold" style={{ color: 'hsl(var(--sidebar-fg) / 0.5)' }}>Empresa</p>}
+          {!collapsed && <p className="px-2 mb-2 text-[11px] uppercase tracking-wider font-semibold" style={{ color: 'hsl(var(--sidebar-fg) / var(--sidebar-muted))' }}>Empresa</p>}
           <nav className="space-y-0.5">
             {company.map((item) => {
               const active = pathname?.startsWith(item.href)
@@ -207,7 +221,7 @@ export function Sidebar({ children }: { children: React.ReactNode }) {
                         href={item.href}
                         className={cn(
                           'relative flex items-center justify-center rounded-md p-2 transition-colors',
-                          active ? 'bg-primary/20 text-white' : 'text-white/60 hover:text-white hover:bg-white/10'
+                          active ? 'bg-primary/20 text-sidebar-ink' : 'text-sidebar-ink/60 hover:text-sidebar-ink hover:bg-sidebar-ink/10'
                         )}
                       >
                         <item.icon className="h-5 w-5" />
@@ -223,7 +237,7 @@ export function Sidebar({ children }: { children: React.ReactNode }) {
                   href={item.href}
                   className={cn(
                     'flex items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors',
-                    active ? 'bg-primary/20 text-white font-medium' : 'text-white/60 hover:text-white hover:bg-white/10'
+                    active ? 'bg-primary/20 text-sidebar-ink font-medium' : 'text-sidebar-ink/60 hover:text-sidebar-ink hover:bg-sidebar-ink/10'
                   )}
                 >
                   <item.icon className="h-4 w-4 shrink-0" />
@@ -248,7 +262,7 @@ export function Sidebar({ children }: { children: React.ReactNode }) {
                     aria-label="Relatórios"
                     className={cn(
                       'flex items-center justify-center rounded-md p-2 transition-colors',
-                      onReports ? 'bg-primary/20 text-white' : 'text-white/60 hover:text-white hover:bg-white/10'
+                      onReports ? 'bg-primary/20 text-sidebar-ink' : 'text-sidebar-ink/60 hover:text-sidebar-ink hover:bg-sidebar-ink/10'
                     )}
                   >
                     <FileBarChart className="h-5 w-5" />
@@ -265,7 +279,7 @@ export function Sidebar({ children }: { children: React.ReactNode }) {
                 onClick={() => setReportsOpen((v) => !v)}
                 className={cn(
                   'flex w-full items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors',
-                  onReports ? 'text-white font-medium' : 'text-white/60 hover:text-white hover:bg-white/10'
+                  onReports ? 'text-sidebar-ink font-medium' : 'text-sidebar-ink/60 hover:text-sidebar-ink hover:bg-sidebar-ink/10'
                 )}
               >
                 <FileBarChart className="h-4 w-4 shrink-0" />
@@ -273,7 +287,7 @@ export function Sidebar({ children }: { children: React.ReactNode }) {
                 <ChevronDown className={cn('h-4 w-4 shrink-0 transition-transform', !reportsOpen && '-rotate-90')} />
               </button>
               {reportsOpen && (
-                <nav className="ml-5 mt-0.5 space-y-0.5 border-l border-white/10 pl-2">
+                <nav className="ml-5 mt-0.5 space-y-0.5 border-l border-sidebar-ink/10 pl-2">
                   {reportSectors.map((s) => {
                     const href = `/relatorios/${s.slug}`
                     return (
@@ -282,7 +296,7 @@ export function Sidebar({ children }: { children: React.ReactNode }) {
                         href={href}
                         className={cn(
                           'flex items-center gap-3 rounded-md px-3 py-1.5 text-sm transition-colors',
-                          pathname === href ? 'bg-primary/20 text-white font-medium' : 'text-white/60 hover:text-white hover:bg-white/10'
+                          pathname === href ? 'bg-primary/20 text-sidebar-ink font-medium' : 'text-sidebar-ink/60 hover:text-sidebar-ink hover:bg-sidebar-ink/10'
                         )}
                       >
                         <Folder className="h-4 w-4 shrink-0" />
@@ -311,7 +325,7 @@ export function Sidebar({ children }: { children: React.ReactNode }) {
                           {...(item.href.startsWith('http') && { target: '_blank', rel: 'noopener noreferrer' })}
                           className={cn(
                             'relative flex items-center justify-center rounded-md p-2 transition-colors',
-                            active ? 'bg-primary/20 text-white' : 'text-white/60 hover:text-white hover:bg-white/10'
+                            active ? 'bg-primary/20 text-sidebar-ink' : 'text-sidebar-ink/60 hover:text-sidebar-ink hover:bg-sidebar-ink/10'
                           )}
                         >
                           <item.icon className="h-5 w-5" />
@@ -332,7 +346,7 @@ export function Sidebar({ children }: { children: React.ReactNode }) {
                 onClick={() => setToolsOpen((v) => !v)}
                 className={cn(
                   'flex w-full items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors',
-                  onTool ? 'text-white font-medium' : 'text-white/60 hover:text-white hover:bg-white/10'
+                  onTool ? 'text-sidebar-ink font-medium' : 'text-sidebar-ink/60 hover:text-sidebar-ink hover:bg-sidebar-ink/10'
                 )}
               >
                 <Wrench className="h-4 w-4 shrink-0" />
@@ -343,7 +357,7 @@ export function Sidebar({ children }: { children: React.ReactNode }) {
                 <ChevronDown className={cn('h-4 w-4 shrink-0 transition-transform', !toolsOpen && '-rotate-90')} />
               </button>
               {toolsOpen && (
-                <nav className="ml-5 mt-0.5 space-y-0.5 border-l border-white/10 pl-2">
+                <nav className="ml-5 mt-0.5 space-y-0.5 border-l border-sidebar-ink/10 pl-2">
                   {tools.map((item) => {
                     const active = pathname?.startsWith(item.href)
                     return (
@@ -353,7 +367,7 @@ export function Sidebar({ children }: { children: React.ReactNode }) {
                         {...(item.href.startsWith('http') && { target: '_blank', rel: 'noopener noreferrer' })}
                         className={cn(
                           'flex items-center gap-3 rounded-md px-3 py-1.5 text-sm transition-colors',
-                          active ? 'bg-primary/20 text-white font-medium' : 'text-white/60 hover:text-white hover:bg-white/10'
+                          active ? 'bg-primary/20 text-sidebar-ink font-medium' : 'text-sidebar-ink/60 hover:text-sidebar-ink hover:bg-sidebar-ink/10'
                         )}
                       >
                         <item.icon className="h-4 w-4 shrink-0" />
@@ -372,7 +386,7 @@ export function Sidebar({ children }: { children: React.ReactNode }) {
 
         {/* Categories */}
         {categories.length > 0 && <div className={cn('mb-1', collapsed && 'px-0')}>
-          {!collapsed && <p className="px-2 mb-2 text-[11px] uppercase tracking-wider font-semibold" style={{ color: 'hsl(var(--sidebar-fg) / 0.5)' }}>Documentação</p>}
+          {!collapsed && <p className="px-2 mb-2 text-[11px] uppercase tracking-wider font-semibold" style={{ color: 'hsl(var(--sidebar-fg) / var(--sidebar-muted))' }}>Documentação</p>}
           <nav className="space-y-0.5">
             {categories.map((cat) => {
               const Icon = cat.icon
@@ -387,7 +401,7 @@ export function Sidebar({ children }: { children: React.ReactNode }) {
                         href={href}
                         className={cn(
                           'flex items-center justify-center rounded-md p-2 transition-colors',
-                          active ? 'bg-primary/20 text-white' : 'text-white/60 hover:text-white hover:bg-white/10'
+                          active ? 'bg-primary/20 text-sidebar-ink' : 'text-sidebar-ink/60 hover:text-sidebar-ink hover:bg-sidebar-ink/10'
                         )}
                       >
                         <Icon className="h-5 w-5" />
@@ -402,13 +416,13 @@ export function Sidebar({ children }: { children: React.ReactNode }) {
                   href={href}
                   className={cn(
                     'flex items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors',
-                    active ? 'bg-primary/20 text-white font-medium' : 'text-white/60 hover:text-white hover:bg-white/10'
+                    active ? 'bg-primary/20 text-sidebar-ink font-medium' : 'text-sidebar-ink/60 hover:text-sidebar-ink hover:bg-sidebar-ink/10'
                   )}
                 >
                   <Icon className="h-4 w-4 shrink-0" />
                   <span className="flex-1 truncate">{cat.label}</span>
                   {count > 0 && (
-                    <span className="rounded-full bg-white/10 px-2 py-0.5 text-[11px] font-mono">{count}</span>
+                    <span className="rounded-full bg-sidebar-ink/10 px-2 py-0.5 text-[11px] font-mono">{count}</span>
                   )}
                 </Link>
               )
@@ -419,13 +433,14 @@ export function Sidebar({ children }: { children: React.ReactNode }) {
         {/* Admin section */}
         {isAdmin && (
           <>
-            <Separator className="my-3 bg-white/10" />
-            {!collapsed && <p className="px-2 mb-2 text-[11px] uppercase tracking-wider font-semibold" style={{ color: 'hsl(var(--sidebar-fg) / 0.5)' }}>Administração</p>}
+            <Separator className="my-3 bg-sidebar-ink/10" />
+            {!collapsed && <p className="px-2 mb-2 text-[11px] uppercase tracking-wider font-semibold" style={{ color: 'hsl(var(--sidebar-fg) / var(--sidebar-muted))' }}>Administração</p>}
             <nav className="space-y-0.5">
               {[
                 { href: '/admin', icon: LayoutDashboard, label: 'Painel' },
                 { href: '/admin/integracao', icon: Database, label: 'Integração' },
                 { href: '/admin/chamados', icon: LifeBuoy, label: 'Configurar chamados' },
+                { href: '/admin/pagamentos', icon: Banknote, label: 'Atendentes de pagamentos' },
                 { href: '/admin/usuarios', icon: Users, label: 'Usuários' },
                 { href: '/admin/setores', icon: Building2, label: 'Setores' },
                 { href: '/admin/relatorios', icon: FileBarChart, label: 'Cadastrar Relatórios' },
@@ -441,7 +456,7 @@ export function Sidebar({ children }: { children: React.ReactNode }) {
                           href={item.href}
                           className={cn(
                             'flex items-center justify-center rounded-md p-2 transition-colors',
-                            active ? 'bg-primary/20 text-white' : 'text-white/60 hover:text-white hover:bg-white/10'
+                            active ? 'bg-primary/20 text-sidebar-ink' : 'text-sidebar-ink/60 hover:text-sidebar-ink hover:bg-sidebar-ink/10'
                           )}
                         >
                           <item.icon className="h-5 w-5" />
@@ -456,7 +471,7 @@ export function Sidebar({ children }: { children: React.ReactNode }) {
                     href={item.href}
                     className={cn(
                       'flex items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors',
-                      active ? 'bg-primary/20 text-white font-medium' : 'text-white/60 hover:text-white hover:bg-white/10'
+                      active ? 'bg-primary/20 text-sidebar-ink font-medium' : 'text-sidebar-ink/60 hover:text-sidebar-ink hover:bg-sidebar-ink/10'
                     )}
                   >
                     <item.icon className="h-4 w-4 shrink-0" />
@@ -475,7 +490,7 @@ export function Sidebar({ children }: { children: React.ReactNode }) {
         <Button
           variant="ghost"
           size="icon"
-          className="hidden lg:flex text-white/60 hover:text-white hover:bg-white/10 h-8 w-8"
+          className="hidden lg:flex text-sidebar-ink/60 hover:text-sidebar-ink hover:bg-sidebar-ink/10 h-8 w-8"
           onClick={() => setCollapsed(!collapsed)}
         >
           {collapsed ? <PanelLeftOpen className="h-4 w-4" /> : <PanelLeftClose className="h-4 w-4" />}
@@ -483,7 +498,7 @@ export function Sidebar({ children }: { children: React.ReactNode }) {
       </div>
 
       {/* User card */}
-      <div className={cn('border-t border-white/10 px-3 py-3', collapsed && 'px-2')}>
+      <div className={cn('border-t border-sidebar-ink/10 px-3 py-3', collapsed && 'px-2')}>
         <UserMenu collapsed={collapsed} />
       </div>
     </div>
@@ -492,8 +507,8 @@ export function Sidebar({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex h-screen overflow-hidden">
       {/* Desktop sidebar */}
-      <aside className={cn(
-        'hidden lg:flex flex-col shrink-0 transition-all duration-300 border-r border-white/5',
+      <aside style={{ boxShadow: 'var(--sidebar-shadow)' }} className={cn(
+        'relative z-10 hidden lg:flex flex-col shrink-0 transition-all duration-300 border-r border-sidebar-ink/5',
         collapsed ? 'w-16' : 'w-[260px]'
       )}>
         {sidebarContent}

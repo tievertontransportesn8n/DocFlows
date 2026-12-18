@@ -1,7 +1,8 @@
 'use client'
 
 import { useState } from 'react'
-import { useSession, signOut } from 'next-auth/react'
+import { useSession } from 'next-auth/react'
+import { logout } from '@/lib/logout'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import { EmailDialog } from '@/components/profile/email-form'
@@ -24,20 +25,20 @@ export function UserMenu({ collapsed = false }: { collapsed?: boolean }) {
   return (
     <>
     <DropdownMenu>
-      <DropdownMenuTrigger className={cn('flex items-center gap-3 w-full rounded-md p-2 hover:bg-white/10 transition-colors', collapsed && 'justify-center')}>
+      <DropdownMenuTrigger className={cn('flex items-center gap-3 w-full rounded-md p-2 hover:bg-sidebar-ink/10 transition-colors', collapsed && 'justify-center')}>
         <Avatar className="h-8 w-8 shrink-0">
-          <AvatarFallback className="bg-primary/20 text-white text-xs font-semibold">{initials}</AvatarFallback>
+          <AvatarFallback className="bg-primary/20 text-sidebar-ink text-xs font-semibold">{initials}</AvatarFallback>
         </Avatar>
         {!collapsed && (
           <div className="flex-1 text-left min-w-0">
             <p className="text-sm font-medium truncate" style={{ color: 'hsl(var(--sidebar-fg))' }}>{name}</p>
-            <p className="text-[11px]" style={{ color: 'hsl(var(--sidebar-fg) / 0.5)' }}>{roleLabel}</p>
+            <p className="text-[11px]" style={{ color: 'hsl(var(--sidebar-fg) / var(--sidebar-muted))' }}>{roleLabel}</p>
           </div>
         )}
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-48">
         <DropdownMenuItem onClick={openEmail}><Mail className="mr-2 h-4 w-4" /> Meu e-mail</DropdownMenuItem>
-        <DropdownMenuItem onClick={() => signOut({ redirectTo: '/login' })} className="text-destructive">
+        <DropdownMenuItem onClick={() => logout()} className="text-destructive">
           <LogOut className="mr-2 h-4 w-4" /> Sair
         </DropdownMenuItem>
       </DropdownMenuContent>

@@ -11,6 +11,7 @@ export const docModule = (category: string) => `DOCS:${category}`
 export const MODULES: ModuleInfo[] = [
   { key: 'ORGANOGRAMA', label: 'Organograma', group: 'Empresa' },
   { key: 'CHAMADOS', label: 'Chamados', group: 'Empresa' },
+  { key: 'PAGAMENTOS', label: 'Pagamentos', group: 'Empresa' },
   { key: 'RELATORIOS', label: 'Relatórios', group: 'Empresa' },
   { key: 'LEMBRETES', label: 'Lembretes', group: 'Ferramentas' },
   { key: 'KANBAN', label: 'Kanban', group: 'Ferramentas' },
