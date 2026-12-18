@@ -18,6 +18,7 @@ export const LOG_SCREENS: { value: string; label: string }[] = [
   { value: 'acesso', label: 'Login e sessão' },
   { value: 'organograma', label: 'Organograma' },
   { value: 'chamados', label: 'Chamados' },
+  { value: 'relatorios', label: 'Relatórios' },
   { value: 'lembretes', label: 'Lembretes' },
   { value: 'kanban', label: 'Kanban' },
   { value: 'avisos', label: 'Central de Avisos' },
@@ -90,6 +91,10 @@ export const LOG_ACTIONS: Record<string, ActionInfo> = {
   CREATE_ANNOUNCEMENT: { label: 'Criou novidade', kind: 'create', screen: 'novidades' },
   UPDATE_ANNOUNCEMENT: { label: 'Alterou novidade', kind: 'update', screen: 'novidades' },
   DELETE_ANNOUNCEMENT: { label: 'Excluiu novidade', kind: 'delete', screen: 'novidades' },
+
+  CREATE_REPORT: { label: 'Criou relatório', kind: 'create', screen: 'relatorios' },
+  UPDATE_REPORT: { label: 'Alterou relatório ou liberação', kind: 'update', screen: 'relatorios' },
+  DELETE_REPORT: { label: 'Excluiu relatório', kind: 'delete', screen: 'relatorios' },
 
   CREATE_DATASOURCE: { label: 'Criou conexão', kind: 'create', screen: 'integracao' },
   UPDATE_DATASOURCE: { label: 'Alterou conexão', kind: 'update', screen: 'integracao' },

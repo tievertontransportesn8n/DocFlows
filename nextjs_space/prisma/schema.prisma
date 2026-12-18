@@ -74,6 +74,8 @@ model Sector {
   documents     Document[]
   documentAccess DocumentAccess[]
   screens       Screen[]
+  reports       Report[]
+  reportAccess  ReportAccess[]
 
   @@map("sectors")
 }
@@ -132,6 +134,7 @@ model User {
   noticesSent     Notice[]          @relation("NoticeAuthor")
   noticesReceived NoticeRecipient[]
   ticketAlerts    TicketAlert[]
+  reportAccess    ReportAccess[]
 
   @@index([roleId])
   @@index([sectorId])
@@ -548,4 +551,36 @@ model TicketSettings {
   lastImportInfo String?   @map("last_import_info") @db.VarChar(500)
 
   @@map("ticket_settings")
+}
+
+model Report {
+  id          Int            @id @default(autoincrement())
+  name        String         @db.VarChar(150)
+  description String?        @db.VarChar(500)
+  url         String?        @db.VarChar(1000)
+  /// Submenu onde o relatório aparece
+  sectorId    Int            @map("sector_id")
+  isActive    Boolean        @default(true) @map("is_active")
+  createdAt   DateTime       @default(now()) @map("created_at")
+  updatedAt   DateTime       @default(now()) @updatedAt @map("updated_at")
+  sector      Sector         @relation(fields: [sectorId], references: [id])
+  access      ReportAccess[]
+
+  @@index([sectorId])
+  @@map("reports")
+}
+
+/// Liberação de um relatório para um usuário OU para um setor inteiro
+model ReportAccess {
+  id       Int     @id @default(autoincrement())
+  reportId Int     @map("report_id")
+  userId   Int?    @map("user_id")
+  sectorId Int?    @map("sector_id")
+  report   Report  @relation(fields: [reportId], references: [id], onDelete: Cascade)
+  user     User?   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  sector   Sector? @relation(fields: [sectorId], references: [id], onDelete: Cascade)
+
+  @@unique([reportId, userId], map: "report_access_report_user_key")
+  @@unique([reportId, sectorId], map: "report_access_report_sector_key")
+  @@map("report_access")
 }

@@ -22,7 +22,7 @@ import { NoticeBell } from '@/components/notices/notice-bell'
 import {
   PanelLeftClose, PanelLeftOpen, Search, Menu,
   Users, Building2, Database,
-  LayoutDashboard, Network, Bell, Wrench, ChevronDown, KanbanSquare, History, Bot, Newspaper, Megaphone, LifeBuoy
+  LayoutDashboard, Network, Bell, Wrench, ChevronDown, KanbanSquare, History, Bot, Newspaper, Megaphone, LifeBuoy, FileBarChart, Folder
 } from 'lucide-react'
 
 type DocCounts = Record<string, number>
@@ -52,6 +52,11 @@ export function Sidebar({ children }: { children: React.ReactNode }) {
   ].filter((i) => canUseModule(user, i.module))
   const categories = CATEGORIES.filter((c) => canUseModule(user, docModule(c.value)))
   const onTool = tools.some((t) => pathname?.startsWith(t.href))
+  // Submenus de Relatórios: os setores que a pessoa pode ver
+  const [reportSectors, setReportSectors] = useState<{ name: string; slug: string }[]>([])
+  const [reportsOpen, setReportsOpen] = useState(false)
+  const canUseReports = canUseModule(user, 'RELATORIOS')
+  const onReports = !!pathname?.startsWith('/relatorios')
   const [mobileOpen, setMobileOpen] = useState(false)
   const [cmdOpen, setCmdOpen] = useState(false)
   const [counts, setCounts] = useState<DocCounts>({})
@@ -87,6 +92,18 @@ export function Sidebar({ children }: { children: React.ReactNode }) {
       .then((d: any) => setCounts(d ?? {}))
       .catch(() => {})
   }, [])
+
+  useEffect(() => {
+    if (onReports) setReportsOpen(true)
+  }, [onReports])
+
+  useEffect(() => {
+    if (!canUseReports) return
+    fetch('/api/reports')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => { if (d) setReportSectors(d.sectors) })
+      .catch(() => {})
+  }, [canUseReports, pathname])
 
   useEffect(() => {
     if (!canUseTickets) return
@@ -218,6 +235,65 @@ export function Sidebar({ children }: { children: React.ReactNode }) {
               )
             })}
           </nav>
+        </div>}
+
+        {/* Relatórios */}
+        {canUseReports && reportSectors.length > 0 && <div className="mb-1">
+          {collapsed ? (
+            <TooltipProvider delayDuration={0}>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Link
+                    href="/relatorios"
+                    aria-label="Relatórios"
+                    className={cn(
+                      'flex items-center justify-center rounded-md p-2 transition-colors',
+                      onReports ? 'bg-primary/20 text-white' : 'text-white/60 hover:text-white hover:bg-white/10'
+                    )}
+                  >
+                    <FileBarChart className="h-5 w-5" />
+                  </Link>
+                </TooltipTrigger>
+                <TooltipContent side="right">Relatórios</TooltipContent>
+              </Tooltip>
+            </TooltipProvider>
+          ) : (
+            <>
+              <button
+                type="button"
+                aria-expanded={reportsOpen}
+                onClick={() => setReportsOpen((v) => !v)}
+                className={cn(
+                  'flex w-full items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors',
+                  onReports ? 'text-white font-medium' : 'text-white/60 hover:text-white hover:bg-white/10'
+                )}
+              >
+                <FileBarChart className="h-4 w-4 shrink-0" />
+                <span className="flex-1 truncate text-left">Relatórios</span>
+                <ChevronDown className={cn('h-4 w-4 shrink-0 transition-transform', !reportsOpen && '-rotate-90')} />
+              </button>
+              {reportsOpen && (
+                <nav className="ml-5 mt-0.5 space-y-0.5 border-l border-white/10 pl-2">
+                  {reportSectors.map((s) => {
+                    const href = `/relatorios/${s.slug}`
+                    return (
+                      <Link
+                        key={s.slug}
+                        href={href}
+                        className={cn(
+                          'flex items-center gap-3 rounded-md px-3 py-1.5 text-sm transition-colors',
+                          pathname === href ? 'bg-primary/20 text-white font-medium' : 'text-white/60 hover:text-white hover:bg-white/10'
+                        )}
+                      >
+                        <Folder className="h-4 w-4 shrink-0" />
+                        <span className="flex-1 truncate">{s.name}</span>
+                      </Link>
+                    )
+                  })}
+                </nav>
+              )}
+            </>
+          )}
         </div>}
 
         {/* Ferramentas do Usuário */}
@@ -352,6 +428,7 @@ export function Sidebar({ children }: { children: React.ReactNode }) {
                 { href: '/admin/chamados', icon: LifeBuoy, label: 'Configurar chamados' },
                 { href: '/admin/usuarios', icon: Users, label: 'Usuários' },
                 { href: '/admin/setores', icon: Building2, label: 'Setores' },
+                { href: '/admin/relatorios', icon: FileBarChart, label: 'Cadastrar Relatórios' },
                 { href: '/admin/novidades', icon: Megaphone, label: 'Cadastrar Novidades' },
                 { href: '/admin/logs', icon: History, label: 'Logs do sistema' },
               ].map((item) => {

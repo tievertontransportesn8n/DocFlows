@@ -24,6 +24,9 @@ export function Topbar({ title, docMeta }: { title?: string; docMeta?: { updated
   } else if (segments[0] === 'chamados') {
     crumbs.push({ label: 'Chamados', href: '/chamados' })
     if (segments[1]) crumbs.push({ label: segments[1] === 'novo' ? 'Abrir chamado' : `#${segments[1]}` })
+  } else if (segments[0] === 'relatorios') {
+    crumbs.push({ label: 'Relatórios', href: '/relatorios' })
+    if (segments[1] && title) crumbs.push({ label: title })
   } else if (segments[0] === 'admin') {
     crumbs.push({ label: 'Administração', href: '/admin' })
     const adminLabels: Record<string, string> = {
@@ -32,6 +35,7 @@ export function Topbar({ title, docMeta }: { title?: string; docMeta?: { updated
       coordenacoes: 'Coordenações',
       perfis: 'Perfis e Permissões',
       chamados: 'Configurar chamados',
+      relatorios: 'Cadastrar Relatórios',
       novidades: 'Cadastrar Novidades',
       logs: 'Logs do sistema',
     }
