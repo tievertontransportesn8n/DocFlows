@@ -152,7 +152,6 @@ export function Sidebar({ children }: { children: React.ReactNode }) {
         {!collapsed && (
           <div className="min-w-0 leading-tight">
             <span className="block font-display font-semibold text-lg" style={{ color: 'hsl(var(--sidebar-fg))' }}>ᕮᐯᗩ</span>
-            <span className="block text-[10px] uppercase tracking-[0.18em]" style={{ color: 'hsl(var(--sidebar-accent))' }}>Rodoeverton</span>
           </div>
         )}
       </Link>
