@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
-import { ArrowLeft, Check, Info as InfoIcon, Pencil, Plus } from 'lucide-react'
+import { ArrowLeft, Check, Info as InfoIcon, Plus } from 'lucide-react'
 import { toast } from 'sonner'
 import { Topbar } from '@/components/layout/topbar'
 import { ChatComposer, ChatMessages, type ChatFile, type ChatMessage } from '@/components/tickets/ticket-chat'
@@ -12,8 +12,6 @@ import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from '@/components/ui/sheet'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -21,7 +19,7 @@ import { CLOSED_STATUS, TICKET_PRIORITIES, TICKET_STATUSES } from '@/lib/tickets
 
 type Ticket = {
   id: number; legacyCode: string | null; title: string; description: string; summary: string | null; status: string; priority: string
-  category: Option | null; subject: Option | null; sectorName: string | null; requesterName: string; contactEmail: string | null
+  category: Option | null; subject: Option | null; sectorName: string | null; requesterName: string
   anydesk: string | null; assigneeId: number | null; assigneeName: string | null; legacyFiles: string[]; createdAt: string
   closedAt: string | null; linked: boolean; isStaff: boolean; isRequester: boolean; messages: ChatMessage[]; attachments: ChatFile[]
 }
@@ -127,7 +125,6 @@ export function TicketDetail({ id }: { id: string }) {
       <hr />
       <Info label="Solicitante" value={ticket.requesterName} hint={ticket.isStaff && !ticket.linked ? 'Chamado antigo sem usuário vinculado' : undefined} />
       {ticket.sectorName && <Info label="Setor" value={ticket.sectorName} />}
-      <EmailField email={ticket.contactEmail} disabled={saving} onSave={(contactEmail) => update({ contactEmail }, 'E-mail atualizado')} />
       {ticket.anydesk && <Info label="Anydesk" value={ticket.anydesk} />}
       {ticket.closedAt && <Info label="Resolvido em" value={<TicketDate date={ticket.closedAt} />} />}
       {ticket.summary && <Info label="Resumo" value={ticket.summary} />}
@@ -232,21 +229,3 @@ function Choice({ label, value, options, disabled, onChange }: { label: string; 
   )
 }
 
-function EmailField({ email, disabled, onSave }: { email: string | null; disabled: boolean; onSave: (email: string) => Promise<boolean> }) {
-  const [value, setValue] = useState<string | null>(null)
-  if (value === null) {
-    return (
-      <div className="flex items-start justify-between gap-2">
-        <div className="min-w-0"><Info label="Avisos por e-mail" value={email ?? 'Não informado'} /></div>
-        <Button variant="ghost" size="icon" className="h-8 w-8 shrink-0" aria-label="Alterar e-mail" disabled={disabled} onClick={() => setValue(email ?? '')}><Pencil className="h-3.5 w-3.5" /></Button>
-      </div>
-    )
-  }
-  return (
-    <form className="space-y-2" onSubmit={async (e) => { e.preventDefault(); if (await onSave(value)) setValue(null) }}>
-      <Label htmlFor="t-email" className="text-xs text-muted-foreground">Avisos por e-mail</Label>
-      <Input id="t-email" type="email" required autoFocus value={value} onChange={(e) => setValue(e.target.value)} />
-      <div className="flex gap-2"><Button size="sm" type="submit" disabled={disabled}>Salvar</Button><Button size="sm" type="button" variant="ghost" onClick={() => setValue(null)}>Cancelar</Button></div>
-    </form>
-  )
-}

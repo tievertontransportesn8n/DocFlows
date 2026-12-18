@@ -55,6 +55,7 @@ export function UserEditDialog({ target, roles, sectors, coords, onClose, onSave
     name: local?.name ?? (target.mode === 'external' ? target.name : ''),
     username: target.mode === 'external' ? target.username : local?.username ?? '',
     password: '',
+    email: local?.email ?? '',
     jobTitle: local?.jobTitle ?? '',
     anydesk: local?.anydesk ?? '',
     roleId: String(local?.role.id ?? roles.find((r) => r.name === 'LEITOR')?.id ?? ''),
@@ -127,6 +128,10 @@ export function UserEditDialog({ target, roles, sectors, coords, onClose, onSave
                 <Input id="ue-password" type="password" autoComplete="new-password" value={form.password} onChange={(e) => set({ password: e.target.value })} placeholder={target.mode === 'create' ? 'Mínimo 6 caracteres' : 'Deixe vazio para manter'} />
               </div>
             )}
+            <div className="space-y-1.5">
+              <Label htmlFor="ue-email">E-mail</Label>
+              <Input id="ue-email" type="email" autoCapitalize="none" value={form.email} maxLength={254} onChange={(e) => set({ email: e.target.value })} placeholder="nome@evertontransportes.com.br" />
+            </div>
             <div className="space-y-1.5">
               <Label htmlFor="ue-job">Cargo</Label>
               <Input id="ue-job" value={form.jobTitle} onChange={(e) => set({ jobTitle: e.target.value })} placeholder="Analista de Logística" />

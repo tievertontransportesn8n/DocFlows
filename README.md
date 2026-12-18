@@ -287,29 +287,16 @@ yarn prisma generate
 
 Menu **Chamados**. O colaborador vê somente os chamados dele; `ADMIN` vê todos, com notas internas, e forma a equipe de atendimento. A regra vale no servidor (`lib/ticket-service.ts`).
 
-- **Abrir chamado**: conversa guiada, sem IA, que pede a descrição do problema e o impacto. O **assunto** é montado por regra (`lib/ticket-title.ts`), que reconhece o equipamento, sistema ou documento e o problema ou pedido e escreve uma frase nova, como "Impressora do Faturamento não imprime" ou "Instalação de VPN". Quando não reconhece, a conversa pergunta o assunto. Ele também pode ser trocado na revisão. Para ensinar termos novos, inclua-os nas listas desse arquivo. O impacto define a prioridade inicial, visível só para administradores, e o texto sugere a categoria. Setor e e-mail vêm do cadastro do usuário no DocFlows e só são perguntados a quem não os tem. Sem anexo, pede confirmação antes de enviar.
+- **Abrir chamado**: conversa guiada, sem IA, que pede a descrição do problema e o impacto. O **assunto** é montado por regra (`lib/ticket-title.ts`), que reconhece o equipamento, sistema ou documento e o problema ou pedido e escreve uma frase nova, como "Impressora do Faturamento não imprime" ou "Instalação de VPN". Quando não reconhece, a conversa pergunta o assunto. Ele também pode ser trocado na revisão. Para ensinar termos novos, inclua-os nas listas desse arquivo. O impacto define a prioridade inicial, visível só para administradores, e o texto sugere a categoria. O setor vem do cadastro do usuário no DocFlows e só é perguntado a quem não o tem. Sem anexo, pede confirmação antes de enviar.
 - **Categorias e assuntos**: em **Administração → Configurar chamados**. São as opções oferecidas na abertura; o assunto é opcional e pertence a uma categoria.
 - **Resumo**: montado por regra (`summarize` em `lib/tickets.ts`): tira a saudação e mantém as primeiras frases. Aparece na revisão e no topo do chamado, junto com o relato completo.
-- **E-mail no primeiro acesso**: depois do login, cada pessoa informa o começo do e-mail; o domínio é fixo (`COMPANY_EMAIL_DOMAIN` em `lib/company-email.ts`). Fica em `users.email`, só no DocFlows, e pode ser trocado no menu do usuário → *Meu e-mail*. Quem escolhe *Informar depois* é perguntado no próximo login.
+- **E-mail**: fica só no cadastro, em **Administração → Usuários** (`users.email`). Não é pedido ao entrar nem na abertura do chamado.
 - **Anydesk**: o informado em um chamado fica em `users.anydesk` e preenche os próximos. Pode ser trocado na abertura ou pelo administrador em **Usuários → Editar**.
 - **Atendimento**: respostas, campo **Nota** (só administradores veem; SQL e código são indentados por `lib/note-format.ts`), anexos de até 10 MB, situação, prioridade, categoria e responsável. A tela é uma conversa em balões, com um ícone (fone para a equipe, pessoa para o solicitante) e o nome de quem escreveu ao lado (`components/tickets/ticket-chat.tsx`): à direita ficam as mensagens de quem está lendo (para administradores, as de toda a equipe) e à esquerda as da outra pessoa. Enter envia e Shift+Enter quebra a linha.
 - **Chamado resolvido**: o botão **Problema resolvido**, no topo do chamado, aparece para o solicitante e para a equipe. A conversa é encerrada e o colaborador não pode reabrir; se o problema voltar, abre outro chamado. Somente um administrador pode corrigir a situação, no painel lateral.
 - **Histórico de mudanças**: situação, prioridade, categoria e responsável ficam nos Logs do sistema e não aparecem na conversa.
 - **Avisos no sininho**: com o som escolhido nos Lembretes (o botão de silenciar também vale aqui). O dono do chamado é avisado quando a equipe responde ou muda a situação; os administradores, somente quando um chamado é aberto. Clicar abre o chamado. Notas, prioridade, categoria e responsável não geram aviso. Ficam em `ticket_alerts` (`lib/ticket-alerts.ts`) e são consultados a cada 15 segundos.
-- **E-mail**: abertura, respostas e mudanças de situação, categoria ou responsável vão para o e-mail informado no chamado. Notas e mudanças de prioridade nunca são enviadas. A conta de envio fica no `.env` (reinicie o servidor depois de mudar); sem `CHAMADOS_SMTP_HOST` e `CHAMADOS_SMTP_FROM`, nenhum aviso sai:
-  ```env
-  CHAMADOS_SMTP_HOST=smtp.office365.com
-  CHAMADOS_SMTP_PORT=587
-  # starttls | ssl | none
-  CHAMADOS_SMTP_SECURITY=starttls
-  CHAMADOS_SMTP_USER=
-  CHAMADOS_SMTP_PASS=
-  CHAMADOS_SMTP_FROM=
-  CHAMADOS_SMTP_FROM_NAME=Chamados TI
-  # Opcionais: caixa da equipe e endereço usado no botão do e-mail
-  CHAMADOS_EMAIL_EQUIPE=
-  CHAMADOS_APP_URL=
-  ```
+- **Sem aviso por e-mail**: chamados e pagamentos avisam só pelo sininho.
 - **Chamados antigos (HESK)**: ao salvar ou testar a conexão MySQL/MariaDB do HESK em **Administração → Integração**, os chamados são copiados na hora, sem alterar a origem, e o resultado aparece na tela. O banco é reconhecido pela estrutura das tabelas (`lib/ticket-import.ts`). A rota `POST /api/admin/tickets/import` faz o mesmo. Pode ser repetida: traz os novos e não sobrescreve os já alterados no DocFlows. Os arquivos anexados continuam no servidor do HESK; só os nomes são trazidos.
 - **Vínculo**: cada pessoa do sistema antigo é ligada a um usuário pela rota `PATCH /api/admin/tickets/requesters`, também sem tela. Sem vínculo, só administradores veem os chamados dela.
 

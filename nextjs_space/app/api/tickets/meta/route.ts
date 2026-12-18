@@ -20,7 +20,7 @@ export async function GET() {
     prisma.ticket.findFirst({
       where: { requesterId: user.id, legacyId: null },
       orderBy: { id: 'desc' },
-      select: { contactEmail: true, sectorName: true },
+      select: { sectorName: true },
     }),
     user.isStaff ? listStaff() : [],
     user.isStaff
@@ -33,11 +33,9 @@ export async function GET() {
     isStaff: user.isStaff,
     name: user.name,
     // Do cadastro: a conversa não pergunta de novo.
-    email: contact.email,
     anydesk: contact.anydesk,
     sector: user.sectorName,
     // Do último chamado: apenas sugestões para quem não tem o dado no cadastro.
-    lastEmail: last?.contactEmail ?? null,
     lastSector: last?.sectorName ?? null,
     sectors: unique([...TICKET_SECTORS, ...sectors.map((s) => s.name)]),
     categories,

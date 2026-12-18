@@ -1,13 +1,12 @@
 export const dynamic = 'force-dynamic'
 
-import { after, NextResponse } from 'next/server'
+import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/db'
 import { audit } from '@/lib/audit'
 import { alertRequester } from '@/lib/ticket-alerts'
-import { notifyTicket } from '@/lib/ticket-mail'
 import { formatNote, type NoteMode } from '@/lib/note-format'
 import { findTicket, getTicketUser } from '@/lib/ticket-service'
-import { CLOSED_STATUS, LIMITS, statusInfo, WAITING_STAFF } from '@/lib/tickets'
+import { CLOSED_STATUS, LIMITS, WAITING_STAFF } from '@/lib/tickets'
 
 /** Situação depois da resposta do colaborador: volta para a fila se estava parada. */
 const afterRequesterReply = (status: string) =>
@@ -64,8 +63,5 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   if (!message) return closed()
   await audit(user.id, 'REPLY_TICKET', 'ticket', ticket.id, { name: `#${ticket.id} ${ticket.title}` })
   if (user.isStaff) await alertRequester(ticket, user.id, `Nova resposta no chamado #${ticket.id}`)
-  after(() => (user.isStaff
-    ? notifyTicket(ticket.id, 'reply', `${body}${status !== ticket.status ? `\n\nSituação do chamado: ${statusInfo(status).label}` : ''}`, message.id)
-    : notifyTicket(ticket.id, 'team-reply', body)))
   return NextResponse.json({ id: message.id }, { status: 201 })
 }

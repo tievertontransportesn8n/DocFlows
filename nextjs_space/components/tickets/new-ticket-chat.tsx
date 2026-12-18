@@ -5,7 +5,6 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { Headset, Loader2, Pencil, SendHorizontal } from 'lucide-react'
 import { toast } from 'sonner'
-import { EmailDialog } from '@/components/profile/email-form'
 import { Topbar } from '@/components/layout/topbar'
 import { api, FilePicker, uploadFiles } from '@/components/tickets/ticket-ui'
 import {
@@ -17,11 +16,11 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
-import { guessCategory, IMPACT_OPTIONS, isEmail, LIMITS, summarize } from '@/lib/tickets'
+import { guessCategory, IMPACT_OPTIONS, LIMITS, summarize } from '@/lib/tickets'
 import { suggestTitle } from '@/lib/ticket-title'
 
-type Meta = { name: string; email: string | null; sector: string | null; anydesk: string | null; lastEmail: string | null; lastSector: string | null; sectors: string[]; categories: { id: number; name: string; subjects: { id: number; name: string }[] }[] }
-type Key = 'sector' | 'email' | 'problem' | 'title' | 'impact'
+type Meta = { name: string; sector: string | null; anydesk: string | null; lastSector: string | null; sectors: string[]; categories: { id: number; name: string; subjects: { id: number; name: string }[] }[] }
+type Key = 'sector' | 'problem' | 'title' | 'impact'
 type Answers = Record<Key, string>
 
 type Step = {
@@ -47,14 +46,6 @@ const ALL_STEPS: Step[] = [
     check: (v) => (v.length > LIMITS.sector ? 'O nome do setor é muito longo.' : null),
   },
   {
-    key: 'email',
-    known: (m) => !!m.email,
-    ask: 'Para qual e-mail enviamos as respostas e o andamento do chamado?',
-    options: (m) => (m.lastEmail ? [m.lastEmail] : []),
-    placeholder: 'nome@empresa.com.br',
-    check: (v) => (isEmail(v) ? null : 'Esse e-mail não parece válido. Confira e tente de novo.'),
-  },
-  {
     key: 'problem',
     ask: 'Descreva o seu problema ou solicitação de forma clara e detalhada. Informe o sistema ou equipamento envolvido, o que você estava fazendo e, se houver, a mensagem de erro exibida.',
     long: true,
@@ -70,7 +61,7 @@ const ALL_STEPS: Step[] = [
   },
   { key: 'impact', ask: 'E quanto isso atrapalha o seu trabalho?', options: () => IMPACT_OPTIONS.map((o) => o.label), fixed: true },
 ]
-const EMPTY: Answers = { sector: '', email: '', problem: '', title: '', impact: '' }
+const EMPTY: Answers = { sector: '', problem: '', title: '', impact: '' }
 const NO_CATEGORY = '@none'
 const NO_SUBJECT = '@none'
 
@@ -103,7 +94,6 @@ export function NewTicketChat() {
   const [files, setFiles] = useState<File[]>([])
   const [sending, setSending] = useState(false)
   const [steps, setSteps] = useState<Step[]>([])
-  const [editingEmail, setEditingEmail] = useState(false)
   const end = useRef<HTMLDivElement>(null)
   const field = useRef<any>(null)
 
@@ -196,12 +186,6 @@ export function NewTicketChat() {
             <Bot>
               <p>Olá, {meta.name.split(' ')[0]}! Vou abrir o chamado com você.</p>
               {meta.sector && <p className="mt-1">Setor: <strong className="font-semibold">{meta.sector}</strong></p>}
-              {meta.email && (
-                <p className="mt-1 break-words">
-                  As respostas vão para <strong className="font-semibold">{meta.email}</strong>.{' '}
-                  <button type="button" className="underline underline-offset-2" disabled={sending} onClick={() => setEditingEmail(true)}>Trocar e-mail</button>
-                </p>
-              )}
             </Bot>
             {steps.slice(0, visible).map((s, i) => (s.key === 'title' && (autoTitle || !answers.title) ? null : (
               <div key={s.key} className="space-y-3">
@@ -244,7 +228,7 @@ export function NewTicketChat() {
                       onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); answer(draft) } }}
                     />
                   ) : (
-                    <Input ref={field} value={draft} type={current.key === 'email' ? 'email' : 'text'} aria-label="Sua resposta" placeholder={current.placeholder} onChange={(e) => { setDraft(e.target.value); setError('') }} />
+                    <Input ref={field} value={draft} type="text" aria-label="Sua resposta" placeholder={current.placeholder} onChange={(e) => { setDraft(e.target.value); setError('') }} />
                   )}
                   <Button type="submit" size="icon" aria-label="Enviar resposta" disabled={!draft.trim()}><SendHorizontal className="h-4 w-4" /></Button>
                 </form>
@@ -308,7 +292,6 @@ export function NewTicketChat() {
               </AlertDialogFooter>
             </AlertDialogContent>
           </AlertDialog>
-          {editingEmail && <EmailDialog email={meta.email} onClose={() => setEditingEmail(false)} onSaved={(email) => setMeta({ ...meta, email })} />}
         </>}
       </div>
     </div>

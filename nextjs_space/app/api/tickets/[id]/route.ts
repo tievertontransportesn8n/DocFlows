@@ -1,13 +1,12 @@
 export const dynamic = 'force-dynamic'
 
-import { after, NextResponse } from 'next/server'
+import { NextResponse } from 'next/server'
 import type { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/db'
 import { audit, listChanges } from '@/lib/audit'
 import { alertRequester } from '@/lib/ticket-alerts'
-import { notifyTicket } from '@/lib/ticket-mail'
 import { findTicket, getTicketUser, listStaff, parseId, visibleMessages } from '@/lib/ticket-service'
-import { CLOSED_STATUS, isEmail, priorityInfo, statusInfo, TICKET_PRIORITIES, TICKET_STATUSES } from '@/lib/tickets'
+import { CLOSED_STATUS, priorityInfo, statusInfo, TICKET_PRIORITIES, TICKET_STATUSES } from '@/lib/tickets'
 
 type Ctx = { params: Promise<{ id: string }> }
 const denied = () => NextResponse.json({ error: 'Sem acesso aos chamados.' }, { status: 403 })
@@ -50,14 +49,14 @@ export async function GET(_req: Request, { params }: Ctx) {
   return NextResponse.json({
     id: ticket.id, legacyCode: ticket.legacyCode, title: ticket.title, description: ticket.description, summary: ticket.summary,
     status: ticket.status, ...(user.isStaff ? { priority: ticket.priority } : {}), category, subject, sectorName: ticket.sectorName,
-    requesterName: ticket.requesterName, contactEmail: ticket.contactEmail, anydesk: ticket.anydesk,
+    requesterName: ticket.requesterName, anydesk: ticket.anydesk,
     assigneeId: ticket.assigneeId, assigneeName: ticket.assigneeName, legacyFiles: ticket.legacyFiles,
     createdAt: ticket.createdAt, closedAt: ticket.closedAt, lastActivityAt: ticket.lastActivityAt,
     linked: ticket.requesterId !== null, isStaff: user.isStaff, isRequester, messages: conversation, attachments,
   })
 }
 
-/** Equipe: situação, prioridade, categoria e responsável. Colaborador: e-mail e encerrar o próprio chamado. */
+/** Equipe: situação, prioridade, categoria e responsável. Colaborador: encerrar o próprio chamado. */
 export async function PATCH(req: Request, { params }: Ctx) {
   const user = await getTicketUser()
   if (!user) return denied()
@@ -68,22 +67,17 @@ export async function PATCH(req: Request, { params }: Ctx) {
   const fail = (error: string, status = 400) => NextResponse.json({ error }, { status })
 
   if (!user.isStaff) {
-    const allowed = Object.keys(body).every((k) => k === 'contactEmail' || (k === 'status' && body.status === CLOSED_STATUS))
+    const allowed = Object.keys(body).every((k) => k === 'status' && body.status === CLOSED_STATUS)
     if (!allowed) return fail('Somente a equipe pode fazer esta alteração.', 403)
   }
 
   const now = new Date()
   const data: Prisma.TicketUncheckedUpdateInput = {}
-  /** Mudanças contadas ao solicitante por e-mail. A prioridade é informação da equipe e fica de fora. */
+  /** Mudanças que o solicitante vê como novidade. A prioridade é informação da equipe e fica de fora. */
   const shared: string[] = []
   const changes: [string, string | null, string | null][] = []
   let statusEvent: string | null = null
 
-  if (body.contactEmail !== undefined) {
-    const email = String(body.contactEmail).trim().toLowerCase()
-    if (!isEmail(email)) return fail('Informe um e-mail válido.')
-    data.contactEmail = email
-  }
   if (body.status !== undefined && body.status !== ticket.status) {
     if (!TICKET_STATUSES.some((s) => s.value === body.status)) return fail('Situação inválida.')
     data.status = body.status
@@ -137,18 +131,8 @@ export async function PATCH(req: Request, { params }: Ctx) {
       ['Prioridade', priorityInfo(ticket.priority).label, priorityInfo(updated.priority).label],
       ['Responsável', ticket.assigneeName, updated.assigneeName],
       ...changes,
-      ['E-mail de aviso', ticket.contactEmail, updated.contactEmail],
     ]),
   })
   if (statusEvent && user.isStaff) await alertRequester(ticket, user.id, `Chamado #${ticket.id} atualizado: ${statusInfo(updated.status).label}`)
-  // Um único e-mail por alteração, mesmo que mude mais de um campo.
-  if (statusEvent || shared.length) {
-    const status = !statusEvent ? null
-      : updated.status !== CLOSED_STATUS ? statusEvent
-      : user.isStaff ? 'Seu chamado foi marcado como resolvido. Se o problema continuar, abra um novo chamado.'
-      : 'Você encerrou este chamado. Se o problema voltar, abra um novo chamado.'
-    const text = [status, ...shared].filter(Boolean).join('\n')
-    after(() => notifyTicket(ticket.id, statusEvent ? 'status' : 'update', text))
-  }
   return NextResponse.json({ ok: true })
 }
