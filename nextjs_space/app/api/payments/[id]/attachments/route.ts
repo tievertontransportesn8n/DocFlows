@@ -4,7 +4,7 @@ import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/db'
 import { audit } from '@/lib/audit'
 import { findPayment, getPaymentUser, readUpload } from '@/lib/payment-service'
-import { notifyAgents, notifyRequester } from '@/lib/payment-alerts'
+import { notifyPayment } from '@/lib/payment-alerts'
 import { attachmentKindLabel, isFinal } from '@/lib/payments'
 import { MAX_FILE_MB } from '@/lib/tickets'
 
@@ -40,8 +40,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   })
   await prisma.paymentRequest.update({ where: { id: payment.id }, data: { updatedAt: new Date() } })
   const what = `${attachmentKindLabel(kind)} anexado ao pagamento #${payment.id}`
-  if (kind === 'COMPROVANTE') { if (!isRequester) await notifyRequester(payment, user, what) }
-  else await notifyAgents(payment, user, `${what} por ${user.name}`)
+  await notifyPayment(payment, user, `${what} por ${user.name}`)
   await audit(user.id, 'ATTACH_PAYMENT', 'payment', payment.id, { name: `#${payment.id} ${attachmentKindLabel(kind)}: ${saved.name}` })
   return NextResponse.json(saved, { status: 201 })
 }

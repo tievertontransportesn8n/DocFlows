@@ -87,8 +87,9 @@ export function TicketAlertsProvider({ children }: { children: React.ReactNode }
         }
       }
     }
-    // Quem já está com o chamado ou o pedido na tela não precisa abri-lo pelo sininho.
-    if (pathname && !document.hidden) markRead(data.pending.filter((a) => a.href === pathname))
+    // Quem já está com o chamado na tela não precisa abri-lo pelo sininho. Avisos de pagamento
+    // ficam no sininho até serem clicados: o som não pode tocar sem o aviso aparecer na lista.
+    if (pathname && !document.hidden) markRead(data.pending.filter((a) => a.source === 'ticket' && a.href === pathname))
   }, [data.pending, pathname, settings.muted, settings.sound, markRead, router])
 
   return <TicketAlertsContext.Provider value={{ ...data, markRead }}>{children}</TicketAlertsContext.Provider>

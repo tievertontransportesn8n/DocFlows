@@ -4,7 +4,7 @@ import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/db'
 import { audit, listChanges } from '@/lib/audit'
 import { cleanText, findPayment, getPaymentUser } from '@/lib/payment-service'
-import { notifyAgents, notifyRequester } from '@/lib/payment-alerts'
+import { notifyPayment } from '@/lib/payment-alerts'
 import { CANCELLABLE, CANCELLED_STATUS, isFinal, NEEDS_REASON, PAYMENT_LIMITS, PAYMENT_STATUSES, paymentStatusInfo } from '@/lib/payments'
 
 const denied = () => NextResponse.json({ error: 'Sem acesso aos pagamentos.' }, { status: 403 })
@@ -73,10 +73,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
       prisma.paymentEvent.create({ data: { ...event, kind: 'STATUS', status, body: comment || null } }),
     ])
     const label = paymentStatusInfo(status).label
-    await notifyRequester(payment, user, `Pagamento #${payment.id}: ${label}`, {
-      heading: `Seu pedido de pagamento #${payment.id} está: ${label}`,
-      body: comment || `Situação atualizada por ${user.name}.`,
-    })
+    await notifyPayment(payment, user, `Pagamento #${payment.id}: ${label} (por ${user.name})`)
     await audit(user.id, 'UPDATE_PAYMENT', 'payment', payment.id, {
       name: `#${payment.id}`,
       changes: listChanges([['Situação', paymentStatusInfo(payment.status).label, label]]),
@@ -91,7 +88,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
       prisma.paymentRequest.update({ where: { id: payment.id }, data: { status: CANCELLED_STATUS, finishedAt: new Date() } }),
       prisma.paymentEvent.create({ data: { ...event, kind: 'STATUS', status: CANCELLED_STATUS, body: comment || null } }),
     ])
-    await notifyAgents(payment, user, `Pedido de pagamento #${payment.id} cancelado por ${user.name}`)
+    await notifyPayment(payment, user, `Pedido de pagamento #${payment.id} cancelado por ${user.name}`)
     await audit(user.id, 'UPDATE_PAYMENT', 'payment', payment.id, {
       name: `#${payment.id}`,
       changes: listChanges([['Situação', paymentStatusInfo(payment.status).label, paymentStatusInfo(CANCELLED_STATUS).label]]),
@@ -109,11 +106,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
       prisma.paymentRequest.update({ where: { id: payment.id }, data: backToReview ? { status: 'EM_ANALISE' } : { updatedAt: new Date() } }),
       ...(backToReview ? [prisma.paymentEvent.create({ data: { ...event, kind: 'STATUS', status: 'EM_ANALISE' } })] : []),
     ])
-    if (user.isAgent && !isRequester) {
-      await notifyRequester(payment, user, `Novo comentário no pagamento #${payment.id}`, { heading: `${user.name} comentou o pedido de pagamento #${payment.id}`, body: comment })
-    } else {
-      await notifyAgents(payment, user, `${user.name} comentou o pagamento #${payment.id}`, { heading: `${user.name} comentou o pedido de pagamento #${payment.id}`, body: comment })
-    }
+    await notifyPayment(payment, user, `${user.name} comentou o pagamento #${payment.id}`)
     await audit(user.id, 'COMMENT_PAYMENT', 'payment', payment.id, { name: `#${payment.id}` })
     return NextResponse.json({ ok: true })
   }

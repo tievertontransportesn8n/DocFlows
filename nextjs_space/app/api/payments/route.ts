@@ -4,7 +4,7 @@ import { NextResponse } from 'next/server'
 import { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/db'
 import { audit } from '@/lib/audit'
-import { describe, notifyAgents } from '@/lib/payment-alerts'
+import { describe, notifyPayment } from '@/lib/payment-alerts'
 import { cleanLine, cleanText, getPaymentUser, parseId, readUpload, visiblePayments } from '@/lib/payment-service'
 import { MAX_FILE_MB } from '@/lib/tickets'
 import {
@@ -151,10 +151,7 @@ export async function POST(req: Request) {
     },
     select: { id: true, requesterId: true, method: true, payee: true, amount: true },
   })
-  await notifyAgents(payment, user, `Novo pedido de pagamento #${payment.id} de ${user.name}`, {
-    heading: `Novo pedido de pagamento #${payment.id} de ${user.name}`,
-    body: [describe(payment), `Observação: ${notes}`, `Nota fiscal: ${invoice === 'sim' ? 'tem nota' : 'não tem nota'}`, `Autorizado por: ${authorizedBy}`].join('\n'),
-  })
+  await notifyPayment(payment, user, `Novo pedido de pagamento #${payment.id} de ${user.name}`)
   await audit(user.id, 'CREATE_PAYMENT', 'payment', payment.id, { name: `#${payment.id} ${method} ${payee || ''}`.trim() })
   return NextResponse.json({ id: payment.id }, { status: 201 })
 }
