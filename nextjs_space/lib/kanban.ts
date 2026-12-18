@@ -15,6 +15,9 @@ export const PRIORITY_LABEL: Record<Priority, string> = {
 
 export type ChecklistItem = { id: string; text: string; done: boolean }
 
+export type HistoryKind = 'STARTED' | 'DONE' | 'REOPENED' | 'MOVED' | 'PRIORITY' | 'DUE' | 'CHECK'
+export type HistoryEvent = { at: number; kind: HistoryKind; text: string }
+
 export type Card = {
   id: string
   title: string
@@ -25,6 +28,8 @@ export type Card = {
   due: string | null
   checklist: ChecklistItem[]
   createdAt: number
+  /** Passos da tarefa, do mais antigo ao mais novo. Cartões antigos não têm. */
+  history?: HistoryEvent[]
 }
 
 export type Bucket = { id: string; name: string; cards: Card[] }
@@ -57,6 +62,44 @@ export function newCard(title: string, bucketName?: string): Card {
     due: null,
     checklist: [],
     createdAt: Date.now(),
+  }
+}
+
+const HISTORY_MAX = 100
+
+/** Compara o quadro antes e depois de uma alteração e anota o que mudou em cada tarefa. */
+export function recordHistory(before: Board, after: Board, at = Date.now()): Board {
+  const old = new Map(before.buckets.flatMap((b) => b.cards.map((card) => [card.id, { card, bucket: b }] as const)))
+  return {
+    ...after,
+    buckets: after.buckets.map((b) => ({
+      ...b,
+      cards: b.cards.map((c) => {
+        const prev = old.get(c.id)
+        const events: HistoryEvent[] = []
+        const add = (kind: HistoryKind, text: string) => events.push({ at, kind, text })
+
+        if (prev && prev.bucket.id !== b.id) add('MOVED', `Movida de "${prev.bucket.name}" para "${b.name}"`)
+        if (prev) {
+          if (prev.card.priority !== c.priority) add('PRIORITY', `Prioridade: ${PRIORITY_LABEL[prev.card.priority]} → ${PRIORITY_LABEL[c.priority]}`)
+          if (prev.card.due !== c.due) add('DUE', c.due ? `Prazo definido para ${formatDue(c.due)}` : 'Prazo removido')
+          for (const item of c.checklist) {
+            if (item.done && !prev.card.checklist.find((i) => i.id === item.id)?.done) add('CHECK', `Item concluído: ${item.text}`)
+          }
+        }
+        // Cartão novo entra como "Não iniciada"; só há passo se já nasceu em outro andamento
+        const from = prev?.card.progress ?? 'TODO'
+        if (from !== c.progress) {
+          if (c.progress === 'DONE') add('DONE', 'Concluída')
+          else if (from === 'DONE') add('REOPENED', 'Reaberta')
+          else if (c.progress === 'DOING') add('STARTED', 'Iniciada')
+          else add('REOPENED', 'Voltou para não iniciada')
+        }
+
+        if (!events.length) return c
+        return { ...c, history: [...(prev?.card.history ?? []), ...events].slice(-HISTORY_MAX) }
+      }),
+    })),
   }
 }
 

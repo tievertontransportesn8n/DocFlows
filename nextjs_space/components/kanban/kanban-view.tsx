@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useSession } from 'next-auth/react'
 import {
   AlertCircle, CalendarDays, CheckSquare, ChevronLeft, ChevronRight, Circle, CircleCheck, CircleDot,
-  KanbanSquare, MoreHorizontal, Pencil, Plus, Search, Trash2,
+  Flame, History, Inbox, KanbanSquare, ListTodo, Minus, ArrowDown, TriangleAlert, MoreHorizontal, Pencil, Plus, Search, Trash2,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
@@ -13,12 +13,39 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { CardDialog } from '@/components/kanban/card-dialog'
+import { TimelineDialog } from '@/components/kanban/timeline-dialog'
 import {
   Board, Bucket, Card, KanbanState, PRIORITY_LABEL, PROGRESS_LABEL, formatDue, isCardOverdue, loadKanban, moveCard,
-  newBoard, newCard, saveKanban, uid,
+  newBoard, newCard, recordHistory, saveKanban, uid,
 } from '@/lib/kanban'
 // Nomes de quadros, listas e tarefas são pessoais e não vão para o log.
 import { track } from '@/lib/track'
+
+const SOFT = {
+  green: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400',
+  red: 'bg-red-500/10 text-red-500 dark:text-red-400',
+  amber: 'bg-amber-500/10 text-amber-600 dark:text-amber-400',
+  sky: 'bg-sky-500/10 text-sky-600 dark:text-sky-400',
+  violet: 'bg-violet-500/10 text-violet-600 dark:text-violet-400',
+  gray: 'bg-muted text-muted-foreground',
+}
+
+/** Ícone da lista conforme o nome dela. */
+function listIcon(name: string) {
+  if (/conclu|feito|finaliz|done/i.test(name)) return { Icon: CircleCheck, tone: SOFT.green }
+  if (/urgent|priorit|priorid/i.test(name)) return { Icon: Flame, tone: SOFT.red }
+  if (/andamento|fazendo|execu|doing/i.test(name)) return { Icon: CircleDot, tone: SOFT.sky }
+  if (/backlog/i.test(name)) return { Icon: Inbox, tone: SOFT.violet }
+  if (/fazer|pendente|to ?do/i.test(name)) return { Icon: ListTodo, tone: SOFT.amber }
+  return { Icon: ListTodo, tone: SOFT.gray }
+}
+
+const PRIORITY_ICON = {
+  LOW: { Icon: ArrowDown, tone: SOFT.gray },
+  MEDIUM: { Icon: Minus, tone: SOFT.sky },
+  HIGH: { Icon: TriangleAlert, tone: SOFT.red },
+  URGENT: { Icon: Flame, tone: SOFT.red },
+}
 
 type Drop = { bucketId: string; index: number } | null
 
@@ -32,6 +59,7 @@ export function KanbanView() {
   const [query, setQuery] = useState('')
   const [nameDialog, setNameDialog] = useState<null | { mode: 'new-board' | 'rename-board'; value: string }>(null)
   const [openCard, setOpenCard] = useState<{ cardId: string; bucketId: string } | null>(null)
+  const [timelineId, setTimelineId] = useState<string | null>(null)
   const [renamingBucket, setRenamingBucket] = useState<string | null>(null)
   const [drop, setDrop] = useState<Drop>(null)
   const dragId = useRef<string | null>(null)
@@ -64,7 +92,7 @@ export function KanbanView() {
   const updateBoard = useCallback((fn: (b: Board) => Board) => {
     commit((s) => {
       const id = s.activeBoardId && s.boards.some((b) => b.id === s.activeBoardId) ? s.activeBoardId : s.boards[0]?.id
-      return { ...s, boards: s.boards.map((b) => (b.id === id ? fn(b) : b)) }
+      return { ...s, boards: s.boards.map((b) => (b.id === id ? recordHistory(b, fn(b)) : b)) }
     })
   }, [commit])
 
@@ -247,6 +275,7 @@ export function KanbanView() {
           {board.buckets.map((bk, bi) => {
             const cards = filtering ? bk.cards.filter((c) => c.title.toLowerCase().includes(q)) : bk.cards
             const isTarget = drop?.bucketId === bk.id
+            const { Icon: ListIcon, tone } = listIcon(bk.name)
             return (
               <section
                 key={bk.id}
@@ -268,6 +297,9 @@ export function KanbanView() {
               >
                 {/* Título da lista */}
                 <header className="flex items-center gap-1 px-3 pb-2 pt-3">
+                  <span aria-hidden className={cn('mr-1 flex h-6 w-6 shrink-0 items-center justify-center rounded-md', tone)}>
+                    <ListIcon className="h-3.5 w-3.5" />
+                  </span>
                   {renamingBucket === bk.id ? (
                     <Input
                       autoFocus
@@ -319,6 +351,7 @@ export function KanbanView() {
                         onDragStart={(e) => { dragId.current = c.id; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', c.id) }}
                         onDragEnd={() => { dragId.current = null; setDrop(null) }}
                         onOpen={() => setOpenCard({ cardId: c.id, bucketId: bk.id })}
+                        onTimeline={() => setTimelineId(c.id)}
                         onToggleDone={() => saveCard({ ...c, progress: c.progress === 'DONE' ? 'TODO' : 'DONE' })}
                       />
                     </div>
@@ -340,6 +373,8 @@ export function KanbanView() {
           </button>
         </div>
       )}
+
+      <TimelineDialog card={(timelineId && findCard(timelineId)) || null} onClose={() => setTimelineId(null)} />
 
       <CardDialog
         card={editing}
@@ -419,17 +454,21 @@ function QuickAdd({ onAdd }: { onAdd: (title: string) => void }) {
 }
 
 function TaskCard({
-  card, draggable, onDragStart, onDragEnd, onOpen, onToggleDone,
+  card, draggable, onDragStart, onDragEnd, onOpen, onTimeline, onToggleDone,
 }: {
   card: Card
   draggable: boolean
   onDragStart: (e: React.DragEvent) => void
   onDragEnd: () => void
   onOpen: () => void
+  onTimeline: () => void
   onToggleDone: () => void
 }) {
   const overdue = isCardOverdue(card)
   const done = card.checklist.filter((i) => i.done).length
+  const completed = card.progress === 'DONE'
+  const urgent = (card.priority === 'URGENT' || card.priority === 'HIGH') && !completed
+  const priority = PRIORITY_ICON[card.priority]
   const ProgressIcon = card.progress === 'DONE' ? CircleCheck : card.progress === 'DOING' ? CircleDot : Circle
   return (
     <article
@@ -438,11 +477,13 @@ function TaskCard({
       onDragStart={onDragStart}
       onDragEnd={onDragEnd}
       onClick={onOpen}
-      onKeyDown={(e) => { if (e.key === 'Enter') onOpen() }}
+      onKeyDown={(e) => { if (e.key === 'Enter' && e.target === e.currentTarget) onOpen() }}
       tabIndex={0}
       className={cn(
         'group cursor-pointer rounded-md border bg-card p-3 shadow-sm transition-colors hover:border-primary/50',
         draggable && 'active:cursor-grabbing',
+        completed && 'border-emerald-500/30',
+        urgent && 'border-red-500/30',
       )}
     >
       <div className="flex items-start gap-2">
@@ -450,16 +491,37 @@ function TaskCard({
           type="button"
           aria-label={card.progress === 'DONE' ? 'Marcar como não concluída' : 'Marcar como concluída'}
           onClick={(e) => { e.stopPropagation(); onToggleDone() }}
-          className={cn('mt-0.5 shrink-0', card.progress === 'DONE' ? 'text-primary' : 'text-muted-foreground hover:text-primary')}
+          className={cn(
+            'mt-0.5 shrink-0 rounded-full',
+            completed ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
+              : card.progress === 'DOING' ? 'text-sky-600 dark:text-sky-400'
+                : 'text-muted-foreground hover:text-emerald-500',
+          )}
         >
           <ProgressIcon className="h-4 w-4" />
         </button>
         <p className={cn('min-w-0 flex-1 break-words text-sm', card.progress === 'DONE' && 'text-muted-foreground line-through')}>{card.title}</p>
+        {!completed && (
+          <span title={`Prioridade: ${PRIORITY_LABEL[card.priority]}`} className={cn('flex h-6 w-6 shrink-0 items-center justify-center rounded-full', priority.tone)}>
+            <priority.Icon className="h-3.5 w-3.5" />
+          </span>
+        )}
+        {completed && (
+          <button
+            type="button"
+            title="Ver linha do tempo"
+            aria-label={`Ver linha do tempo de ${card.title}`}
+            onClick={(e) => { e.stopPropagation(); onTimeline() }}
+            className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-emerald-500/10 text-emerald-600 transition-colors hover:bg-emerald-500/20 dark:text-emerald-400"
+          >
+            <History className="h-3.5 w-3.5" />
+          </button>
+        )}
       </div>
       {(card.due || card.checklist.length > 0 || card.priority === 'HIGH' || card.priority === 'URGENT') && (
         <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 pl-6 text-xs text-muted-foreground">
           {(card.priority === 'HIGH' || card.priority === 'URGENT') && (
-            <span className={cn('flex items-center gap-1', card.priority === 'URGENT' && 'font-medium text-destructive')}>
+            <span className={cn('flex items-center gap-1', urgent && 'font-medium text-red-500 dark:text-red-400')}>
               <AlertCircle className="h-3.5 w-3.5" /> {PRIORITY_LABEL[card.priority]}
             </span>
           )}
