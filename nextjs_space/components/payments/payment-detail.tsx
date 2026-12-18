@@ -157,7 +157,11 @@ export function PaymentDetail({ id }: { id: string }) {
 
           <div className="space-y-5">
             {payment.isAgent && <StatusForm status={payment.status} disabled={saving} onSave={(status, comment) => patch({ action: 'status', status, comment }, 'Situação atualizada')} />}
-            <Files payment={payment} onChanged={load} />
+            <Files payment={payment} onChanged={load} title="Anexos do solicitante" empty="Nenhum anexo."
+              show={(k) => k !== 'COMPROVANTE'} kinds={['NOTA', 'OUTRO']}
+              canUpload={payment.isRequester && !paymentStatusInfo(payment.status).final} />
+            <Files payment={payment} onChanged={load} title="Comprovante de pagamento" empty="Ainda sem comprovante."
+              show={(k) => k === 'COMPROVANTE'} kinds={['COMPROVANTE']} canUpload={payment.isAgent} />
           </div>
         </div>
       </div>
@@ -230,9 +234,16 @@ function StatusForm({ status, disabled, onSave }: { status: string; disabled: bo
   )
 }
 
-function Files({ payment, onChanged }: { payment: Payment; onChanged: () => Promise<void> }) {
-  const kinds = payment.isAgent ? ['COMPROVANTE', 'NOTA', 'OUTRO'] : ['NOTA', 'OUTRO']
-  const canUpload = payment.isAgent || (payment.isRequester && !paymentStatusInfo(payment.status).final)
+/**
+ * Uma caixa de arquivos. A tela tem duas: os anexos do solicitante (boleto, nota, outros)
+ * e o comprovante de pagamento, que só o atendente envia.
+ */
+function Files({ payment, onChanged, title, empty, show, kinds, canUpload }: {
+  payment: Payment; onChanged: () => Promise<void>; title: string; empty: string
+  show: (kind: string) => boolean; kinds: string[]; canUpload: boolean
+}) {
+  const list = payment.attachments.filter((f) => show(f.kind))
+  const id = kinds[0].toLowerCase()
   const [kind, setKind] = useState(kinds[0])
   const [files, setFiles] = useState<File[]>([])
   const [sending, setSending] = useState(false)
@@ -254,11 +265,11 @@ function Files({ payment, onChanged }: { payment: Payment; onChanged: () => Prom
   }
 
   return (
-    <section aria-label="Comprovante de pagamento" className="rounded-xl border bg-card p-5">
-      <h2 className="font-display text-base font-semibold">Comprovante de pagamento</h2>
-      {payment.attachments.length === 0 && <p className="mt-2 text-sm text-muted-foreground">Nenhum arquivo.</p>}
+    <section aria-label={title} className="rounded-xl border bg-card p-5">
+      <h2 className="font-display text-base font-semibold">{title}</h2>
+      {list.length === 0 && <p className="mt-2 text-sm text-muted-foreground">{empty}</p>}
       <ul className="mt-3 space-y-2">
-        {payment.attachments.map((f) => (
+        {list.map((f) => (
           <li key={f.id}>
             <a href={`/api/payments/attachments/${f.id}`} target="_blank" rel="noopener" className="flex items-center gap-3 rounded-lg border p-2.5 text-sm transition-colors hover:bg-muted/60">
               <Download className="h-4 w-4 shrink-0 text-muted-foreground" />
@@ -272,12 +283,14 @@ function Files({ payment, onChanged }: { payment: Payment; onChanged: () => Prom
       </ul>
       {canUpload && (
         <div className={cn('mt-4 space-y-2 border-t pt-4')}>
-          <Label htmlFor="pay-file-kind">Enviar arquivo</Label>
-          <Select value={kind} onValueChange={setKind} disabled={sending}>
-            <SelectTrigger id="pay-file-kind"><SelectValue /></SelectTrigger>
-            <SelectContent>{kinds.map((k) => <SelectItem key={k} value={k}>{attachmentKindLabel(k)}</SelectItem>)}</SelectContent>
-          </Select>
-          <FileField id="pay-file" files={files} max={5} disabled={sending} onChange={setFiles} />
+          <Label htmlFor={`pay-file-${id}`}>{kinds.length > 1 ? 'Enviar arquivo' : 'Enviar comprovante'}</Label>
+          {kinds.length > 1 && (
+            <Select value={kind} onValueChange={setKind} disabled={sending}>
+              <SelectTrigger aria-label="Tipo do arquivo"><SelectValue /></SelectTrigger>
+              <SelectContent>{kinds.map((k) => <SelectItem key={k} value={k}>{attachmentKindLabel(k)}</SelectItem>)}</SelectContent>
+            </Select>
+          )}
+          <FileField id={`pay-file-${id}`} files={files} max={5} disabled={sending} onChange={setFiles} />
           {files.length > 0 && <Button size="sm" className="w-full" disabled={sending} loading={sending} onClick={send}><Upload className="mr-1.5 h-4 w-4" /> Enviar</Button>}
         </div>
       )}

@@ -22,9 +22,14 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   if (!length || length > MAX_FILE_MB * 1024 * 1024 + 64 * 1024) return fail(`Cada arquivo pode ter até ${MAX_FILE_MB} MB.`, 413)
   const form = await req.formData().catch(() => null)
   const kind = String(form?.get('kind') ?? '')
-  const allowed = user.isAgent ? ['NOTA', 'COMPROVANTE', 'OUTRO'] : ['NOTA', 'OUTRO']
-  if (!allowed.includes(kind)) return fail('Tipo de arquivo inválido.')
-  if (!user.isAgent && isFinal(payment.status)) return fail('Este pedido foi finalizado e não recebe novos arquivos.', 409)
+  // Comprovante: só o atendente envia. Nota e outros: só quem abriu o pedido, enquanto está aberto.
+  const isRequester = payment.requesterId === user.id
+  if (kind === 'COMPROVANTE') {
+    if (!user.isAgent) return fail('Só o atendente de pagamentos envia o comprovante.', 403)
+  } else if (kind === 'NOTA' || kind === 'OUTRO') {
+    if (!isRequester) return fail('Só quem abriu o pedido anexa nota ou outros arquivos.', 403)
+    if (isFinal(payment.status)) return fail('Este pedido foi finalizado e não recebe novos arquivos.', 409)
+  } else return fail('Tipo de arquivo inválido.')
   if (await prisma.paymentAttachment.count({ where: { paymentId: payment.id } }) >= MAX_PER_PAYMENT) return fail('Este pedido já tem arquivos demais.')
 
   const read = await readUpload(form?.get('file'))
@@ -35,7 +40,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   })
   await prisma.paymentRequest.update({ where: { id: payment.id }, data: { updatedAt: new Date() } })
   const what = `${attachmentKindLabel(kind)} anexado ao pagamento #${payment.id}`
-  if (user.isAgent && payment.requesterId !== user.id) await notifyRequester(payment, user, what)
+  if (kind === 'COMPROVANTE') { if (!isRequester) await notifyRequester(payment, user, what) }
   else await notifyAgents(payment, user, `${what} por ${user.name}`)
   await audit(user.id, 'ATTACH_PAYMENT', 'payment', payment.id, { name: `#${payment.id} ${attachmentKindLabel(kind)}: ${saved.name}` })
   return NextResponse.json(saved, { status: 201 })
