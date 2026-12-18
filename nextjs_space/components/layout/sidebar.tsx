@@ -143,8 +143,9 @@ export function Sidebar({ children }: { children: React.ReactNode }) {
 
   const sidebarContent = (
     <div className="app-sidebar flex h-full flex-col" style={{ backgroundColor: 'hsl(var(--sidebar-bg))' }}>
-      {/* Logo */}
-      <div className={cn('flex items-center gap-3 px-4 py-5', collapsed && 'justify-center px-2')}>
+      {/* Logo: volta para a página inicial (Novidades) */}
+      <Link href="/" aria-label="DocFlows: ir para Novidades" title="Ir para Novidades"
+        className={cn('flex items-center gap-3 rounded-lg px-4 py-5 transition-opacity hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary', collapsed && 'justify-center px-2')}>
         <div className="relative h-9 w-9 shrink-0 overflow-hidden rounded-lg bg-black ring-1 ring-sidebar-ink/10">
           <Image src="/rodoeverton-icon.png" alt="Rodoeverton Transportes" fill className="object-contain p-0.5" sizes="36px" priority />
         </div>
@@ -154,7 +155,7 @@ export function Sidebar({ children }: { children: React.ReactNode }) {
             <span className="block text-[10px] uppercase tracking-[0.18em]" style={{ color: 'hsl(var(--sidebar-accent))' }}>Rodoeverton</span>
           </div>
         )}
-      </div>
+      </Link>
 
       {/* Quick actions */}
       <div className={cn('px-3 mb-2', collapsed && 'px-2')}>
@@ -520,7 +521,7 @@ export function Sidebar({ children }: { children: React.ReactNode }) {
           <SheetTrigger asChild>
             <Button variant="ghost" size="icon"><Menu className="h-5 w-5" /></Button>
           </SheetTrigger>
-          <span className="font-display font-semibold">DocFlows</span>
+          <Link href="/" className="font-display font-semibold" title="Ir para Novidades">DocFlows</Link>
           <div className="ml-auto"><NoticeBell /></div>
         </div>
         <SheetContent side="left" className="w-[280px] p-0">
