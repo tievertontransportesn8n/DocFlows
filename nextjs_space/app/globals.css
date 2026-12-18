@@ -206,3 +206,6 @@
   display: inline-block;
   margin-block: 0.5rem;
 }
+
+/* Subtítulo aberto pela busca do menu */
+.search-hit { scroll-margin-top: 5rem; border-radius: 0.25rem; background-color: hsl(var(--primary) / 0.2); transition: background-color 0.6s; }

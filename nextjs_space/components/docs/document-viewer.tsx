@@ -2,6 +2,8 @@
 
 import { useState, useEffect, useRef } from 'react'
 import Link from 'next/link'
+import { useSearchParams } from 'next/navigation'
+import { foldText } from '@/lib/doc-search'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Topbar } from '@/components/layout/topbar'
@@ -33,6 +35,20 @@ export function DocumentViewer({ doc, categorySlug, canEdit }: { doc: Doc; categ
     })
     setHeadings(items)
   }, [doc?.content])
+
+  // Vindo da busca do menu (?secao=…): rola até o subtítulo e o destaca por um instante
+  const section = useSearchParams().get('secao')
+  useEffect(() => {
+    if (!section || !contentRef.current) return
+    const want = foldText(section)
+    const el = Array.from(contentRef.current.querySelectorAll<HTMLElement>('h1, h2, h3'))
+      .find((h) => foldText(h.textContent ?? '') === want)
+    if (!el) return
+    el.classList.add('search-hit')
+    el.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    const t = setTimeout(() => el.classList.remove('search-hit'), 2500)
+    return () => clearTimeout(t)
+  }, [section, doc?.content])
 
   useEffect(() => {
     const observer = new IntersectionObserver((entries) => {
