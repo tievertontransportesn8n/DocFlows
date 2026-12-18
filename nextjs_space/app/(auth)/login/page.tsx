@@ -5,9 +5,8 @@ import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { User, Lock, LogIn } from 'lucide-react'
-import Link from 'next/link'
 import Image from 'next/image'
 import { loginAction } from '../actions'
 
@@ -46,7 +45,6 @@ export default function LoginPage() {
           <Image src="/rodoeverton-logo.png" alt="Rodoeverton Transportes" width={225} height={225} className="h-auto w-full" priority />
         </div>
         <CardTitle className="font-display text-2xl tracking-tight">Entrar</CardTitle>
-        <CardDescription>Acesse a central de documentação da Rodoeverton</CardDescription>
       </CardHeader>
       <CardContent>
         <form onSubmit={handleSubmit} className="space-y-4">
@@ -68,7 +66,6 @@ export default function LoginPage() {
           <Button type="submit" className="w-full" disabled={isPending}>
             {isPending ? 'Entrando...' : <><LogIn className="mr-2 h-4 w-4" /> Entrar</>}
           </Button>
-          <p className="text-center text-sm text-muted-foreground">Não tem conta?{' '}<Link href="/signup" className="text-primary hover:underline font-medium">Criar conta</Link></p>
         </form>
       </CardContent>
     </Card>

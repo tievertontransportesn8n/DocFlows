@@ -1,10 +1,10 @@
 #!/usr/bin/env node
-// Pre-provided auth smoke test: providers -> CSRF -> signup -> credentials login -> session.
-// Usage: node scripts/auth-smoke.mjs [usuario] [password]   (defaults create a throwaway account)
+// Pre-provided auth smoke test: providers -> CSRF -> credentials login -> session.
+// Usage: node scripts/auth-smoke.mjs usuario senha   (o cadastro público foi removido: use uma conta existente)
 // Exits 0 with "AUTH SMOKE: PASS" or 1 with the first failing step.
 const BASE = process.env.AUTH_SMOKE_BASE || `http://localhost:${process.env.PORT || 3000}`;
-const username = process.argv[2] || `smoke_${Date.now()}`;
-const password = process.argv[3] || `Smoke!${Date.now()}`;
+const [username, password] = process.argv.slice(2);
+if (!username || !password) { console.error('Uso: node scripts/auth-smoke.mjs usuario senha'); process.exit(1); }
 const jar = {};
 const cookies = () => Object.entries(jar).map(([k, v]) => `${k}=${v}`).join('; ');
 const save = (res) => (res.headers.getSetCookie?.() || []).forEach((c) => {
@@ -25,13 +25,6 @@ await step('csrf token', async () => {
   const r = await get('/api/auth/csrf');
   ({ csrfToken } = await r.json());
   if (!csrfToken) throw new Error('no csrfToken in response');
-});
-await step('signup', async () => {
-  const r = await fetch(BASE + '/api/signup', {
-    method: 'POST', headers: { 'content-type': 'application/json', cookie: cookies() },
-    body: JSON.stringify({ username, password, name: 'Smoke Test' }),
-  });
-  if (!r.ok && r.status !== 409) throw new Error(`HTTP ${r.status}: ${(await r.text()).slice(0, 200)}`);
 });
 await step('credentials login', async () => {
   const r = await fetch(BASE + '/api/auth/callback/credentials', {
